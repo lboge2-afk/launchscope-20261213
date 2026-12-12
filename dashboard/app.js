@@ -116,15 +116,30 @@ function derivation() {
   <tr><td><span class="step">4</span>Odds logit: ${oddsLine}</td><td>${d.logit.toFixed(2)}</td></tr>
   <tr><td>Launch odds = 1/(1+e<sup>−logit</sup>)</td><td><b>${pct(d.odds, 1)}</b></td></tr>
   <tr><td><span class="step">5</span><b>Implied = ${money(d.value)} × ${pct(d.odds, 1)}</b> (range ${money(d.lo)}–${money(d.hi)})</td><td><b>${money(d.implied)}</b></td></tr></table>
-  <h3 class="teal" style="margin-top:8px">Work economics — every call costed</h3>
-  <table class="mini">
-  <tr><td>Stake $${fe.position.toLocaleString('en-US')} · ${fe.weeks}wk · carry ${pct(fe.carryRate)} −${money(fe.carry)} · worker share ${pct(fe.farmerShare)}</td><td></td></tr>
-  <tr><td>Gas 6 tx: ${fe.gasExamples.map(([c, g]) => `${esc(c)} $${g.toFixed(0)}`).join(' · ')} · hours ${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h</td><td></td></tr>
-  <tr><td>${esc(d.name.split(' ')[0])}: expected ${money(d.farm.expected)} − gas ${money(d.farm.gas)} − carry ${money(d.farm.carry)}</td>
-  <td><b>${money(d.farm.net)} · $${d.farm.perHour.toFixed(0)}/h ${d.farm.verdict}</b></td></tr>
-  <tr><td>Median WORK net</td><td>$${fe.medianFarmNetPerHour.toFixed(0)}/h</td></tr>
-  <tr><td>Net $/h spread P25–median–P75: WORK $${fe.distribution.WORK.p25.toFixed(0)}–$${fe.distribution.WORK.median.toFixed(0)}–$${fe.distribution.WORK.p75.toFixed(0)} · THIN $${fe.distribution.THIN.p25.toFixed(0)}–$${fe.distribution.THIN.median.toFixed(0)}–$${fe.distribution.THIN.p75.toFixed(0)} · PASS $${fe.distribution.PASS.p25.toFixed(0)}–$${fe.distribution.PASS.median.toFixed(0)}–$${fe.distribution.PASS.p75.toFixed(0)}</td><td></td></tr>
-  <tr><td>THIN pays per hour but fails the odds/size gate — that is why it is not WORK.</td><td></td></tr></table></div>`;
+  <p>Every row is built the same way from its own snapshot figures — no name is hardcoded.
+  Work economics for this row: expected ${money(d.farm.expected)} − gas ${money(d.farm.gas)}
+  − carry ${money(d.farm.carry)} = <b>${money(d.farm.net)} · $${d.farm.perHour.toFixed(0)}/h ${d.farm.verdict}</b>.</p></div>`;
+}
+function econHero() {
+  const fe = R.farmEcon, vc = fe.verdictCounts, dist = fe.distribution;
+  const spread = (v) => `$${dist[v].p25.toFixed(0)} – <b>$${dist[v].median.toFixed(0)}</b> – $${dist[v].p75.toFixed(0)}`;
+  return `<section class="econ">
+    <div class="econ-head"><h3>Work economics — every call costed</h3>
+    <span>one stake, one horizon, gas + carry + hours charged on every row</span></div>
+    <div class="econ-grid">
+      <div class="estat"><b>$${fe.position.toLocaleString('en-US')}</b><span>stake · ${fe.weeks} weeks</span>
+        <small>carry ${pct(fe.carryRate)} p.a. = −${money(fe.carry)} · worker share ${pct(fe.farmerShare)}</small></div>
+      <div class="estat hero"><b>$${fe.medianFarmNetPerHour.toFixed(0)}/h</b><span>median WORK net</span>
+        <small>after gas, carry and hours worked</small></div>
+      <div class="estat"><b>${vc.WORK} WORK</b><span>${vc.THIN} thin · ${vc.PASS} pass</span>
+        <small>of ${R.counts.ranked} ranked, every verdict costed</small></div>
+      <div class="estat wide"><span class="spreadlab">Net $/h spread · P25 – median – P75</span>
+        <small class="spread"><i class="v-WORK verdict">WORK</i> ${spread('WORK')} &nbsp;
+        <i class="v-THIN verdict">THIN</i> ${spread('THIN')} &nbsp;
+        <i class="v-PASS verdict">PASS</i> ${spread('PASS')}</small>
+        <small>gas 6 tx: ${fe.gasExamples.map(([c, g]) => `${esc(c)} $${g.toFixed(0)}`).join(' · ')} · hours ${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h ·
+        THIN pays per hour but fails the odds/size gate — that is why it is not WORK.</small></div>
+    </div></section>`;
 }
 function boardRows() {
   let rows = R.rows.filter((r) =>
@@ -152,7 +167,7 @@ function board() {
     <td>$${(r.farm.position / 1000).toFixed(1)}k</td><td>$${r.farm.gas.toFixed(0)}</td>
     <td>$${r.farm.carry.toFixed(0)}</td><td>${r.farm.hours.toFixed(1)}h</td>
     <td><span class="verdict v-${r.farm.verdict}">${r.farm.verdict}</span></td>
-    <td>${r.farm.perHour >= 0 ? '$' : '−$'}${Math.abs(r.farm.perHour).toFixed(0)}/h</td></tr>`).join('');
+    <td class="net">${r.farm.perHour >= 0 ? '$' : '−$'}${Math.abs(r.farm.perHour).toFixed(0)}/h</td></tr>`).join('');
   const vbtn = (v, label) => `<button class="vbtn ${verdictFilter === v ? 'on' : ''}" data-v="${v}">${label}</button>`;
   return `<div class="panel"><div class="boardhead"><h3>Ranked board — by implied launch value</h3>
     <span>implied = value if launches × launch odds · click a row for its full file</span></div>
@@ -171,10 +186,10 @@ function board() {
     <button class="vbtn" id="csv">CSV ↓</button><button class="vbtn" id="json">JSON ↓</button>
     <span class="count">showing ${Math.min(60, rows.length)} of ${rows.length}</span>
   </div>
-  <table class="board"><tr>${th('rank', '#')}${th('name', 'Protocol', 'l')}${th('tvl', 'TVL')}
+  <div class="boardscroll"><table class="board"><tr>${th('rank', '#')}${th('name', 'Protocol', 'l')}${th('tvl', 'TVL')}
   ${th('change7d', '7d')}${th('age', 'Age')}${th('odds', 'Launch odds')}${th('value', 'If launches')}
   ${th('implied', 'Implied (P25–P75)')}<th>Stake</th><th>Gas</th><th>Carry</th><th>Hours</th>
-  ${th('verdict', 'Verdict')}${th('perHour', 'Net $/h')}</tr>${body}</table>
+  ${th('verdict', 'Verdict')}${th('perHour', 'Net $/h')}</tr>${body}</table></div>
   <p class="boardfoot">Work econ per row: $6,000 stake held 10 weeks, gas = 6 tx on the cheapest named chain,
   carry at 4% p.a., hours worked, net $/h after gas + carry at 35% worker share.
   Rank band = P10–P90 over ${R.farmEcon.bootReps} bootstrap refits of both models.
@@ -245,9 +260,11 @@ function render() {
     <b>${R.counts.total}</b> examined · <b>${R.counts.ranked}</b> ranked · #1 ${esc(top.name)} ${money(top.implied)}</div>
   </header>
   ${strip()}
-  <section class="grid4">${accounting()}${coefficients()}${derivation()}${audit()}</section>
-  ${detailSlug ? detail(R.rows.find((r) => r.slug === detailSlug) ?? top) : ''}
+  ${detailSlug ? detail(R.rows.find((r) => r.slug === detailSlug) ?? top) : econHero()}
   <section class="boardwrap">${board()}${rail()}</section>
+  <div class="secthead"><h3>The evidence — audit it yourself</h3>
+  <span>accounting · coefficients · worked example · decoys, bands and ledger</span></div>
+  <section class="grid4">${accounting()}${coefficients()}${derivation()}${audit()}</section>
   <footer class="foot"><span>Launchscope · implied value is this dashboard's claim, not a promise</span>
   <span>Source: ${esc(R.source)}</span></footer>`;
   $('#q').addEventListener('input', (e) => { query = e.target.value.toLowerCase(); render(); $('#q').focus();
