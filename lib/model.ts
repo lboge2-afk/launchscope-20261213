@@ -207,7 +207,7 @@ function validateOdds(peers: Proto[], asOf: string, terms: Set<string>, extra?: 
   return { brier, auc: wins / (pos.length * neg.length), deciles };
 }
 
-/* ---- farm economics: a $7,500 reference position over 12 weeks, everything costed ---- */
+/* ---- work economics: a $6,000 reference stake over 10 weeks, everything costed ---- */
 const CHAIN_GAS: Record<string, number> = { Ethereum: 14, Bitcoin: 9, Solana: 0.4, Base: 0.6, Arbitrum: 0.8,
   Binance: 0.5, Polygon: 0.3, Avalanche: 0.7, Hyperliquid: 1.2, 'Hyperliquid L1': 1.2 };
 const CATEGORY_ACTION: Record<string, string> = {
@@ -223,22 +223,22 @@ const CATEGORY_ACTION: Record<string, string> = {
   'Yield Aggregator': 'deposit into the top strategy and auto-compound the yield',
 };
 function farmPlan(p: Proto, implied: number, odds: number) {
-  const position = 7500, weeks = 12;
+  const position = 6000, weeks = 10;
   const chain = p.chains.find((c) => CHAIN_GAS[c] !== undefined) ?? p.chains[0] ?? 'Ethereum';
   const gas = (CHAIN_GAS[chain] ?? 3) * 6;
   const carry = position * 0.04 * (weeks / 52);
   const share = position / (p.tvl_usd + position);
-  const expected = implied * share * 0.35; // only part of supply ever reaches farmers; stated, not hidden
+  const expected = implied * share * 0.35; // only part of supply ever reaches workers; stated, not hidden
   const hours = 1.5 + Math.min(4, p.chains.length * 0.4);
   const net = expected - gas - carry;
   const perHour = net / hours;
-  const verdict = perHour >= 25 && odds >= 0.5 && implied >= 5e6 && p.tvl_usd >= 2e7 ? 'FARM'
-    : perHour >= 4 && odds >= 0.3 ? 'MARGINAL' : 'SKIP';
+  const verdict = perHour >= 25 && odds >= 0.5 && implied >= 5e6 && p.tvl_usd >= 2e7 ? 'WORK'
+    : perHour >= 4 && odds >= 0.3 ? 'THIN' : 'PASS';
   const action = CATEGORY_ACTION[p.category ?? ''] ?? 'use the core product weekly with real size and keep the account active';
   const steps = [
-    `Open an account on ${p.name} (${chain}) and fund it with the $7,500 reference position; bridge fees and six transactions budget about $${gas.toFixed(0)} of gas.`,
-    `For 12 weeks, ${action}; check the position weekly, roughly ${hours.toFixed(1)} hours of work in total.`,
-    `Carry costs about $${carry.toFixed(0)} at a 4% annual hurdle; expected drop value at the stated odds is about $${Math.round(expected).toLocaleString('en-US')} before dilution beyond the 35% farmer share assumed.`,
+    `Open an account on ${p.name} (${chain}) and fund it with the $6,000 reference stake; bridge fees and six transactions budget about $${gas.toFixed(0)} of gas.`,
+    `For 10 weeks, ${action}; check the position weekly, roughly ${hours.toFixed(1)} hours of work in total.`,
+    `Carry costs about $${carry.toFixed(0)} at a 4% annual hurdle; expected drop value at the stated odds is about $${Math.round(expected).toLocaleString('en-US')} before dilution beyond the 35% worker share assumed.`,
     `Net of gas and carry that is about $${Math.round(net).toLocaleString('en-US')}, or $${perHour.toFixed(1)} per hour worked; verdict ${verdict} at ${(odds * 100).toFixed(0)}% launch odds.`,
     `Exit or halve the position if TVL falls 30% from $${(p.tvl_usd / 1e6).toFixed(0)}M or the protocol announces a points programme with worse terms.`,
   ];
@@ -320,18 +320,18 @@ export function buildRadar(snap: Snapshot) {
     logit: oddsLogit(oFit, demoProto, asOf), odds: demoRow.odds, implied: demoRow.implied,
     farm: demoRow.farm,
   };
-  const verdictCounts = { FARM: 0, MARGINAL: 0, SKIP: 0 } as Record<string, number>;
+  const verdictCounts = { WORK: 0, THIN: 0, PASS: 0 } as Record<string, number>;
   for (const r of rows) verdictCounts[r.farm.verdict]!++;
-  const farmRows = rows.filter((r) => r.farm.verdict === 'FARM');
-  const farmEcon = { position: 7500, weeks: 12, carryRate: 0.04, farmerShare: 0.35,
-    carry: 7500 * 0.04 * (12 / 52),
+  const farmRows = rows.filter((r) => r.farm.verdict === 'WORK');
+  const farmEcon = { position: 6000, weeks: 10, carryRate: 0.04, farmerShare: 0.35,
+    carry: 6000 * 0.04 * (10 / 52),
     gasExamples: ['Ethereum', 'Base', 'Arbitrum', 'Solana'].map((c) => [c, (CHAIN_GAS[c] ?? 3) * 6] as [string, number]),
     hoursMin: Math.min(...rows.map((r) => r.farm.hours)), hoursMax: Math.max(...rows.map((r) => r.farm.hours)),
     medianFarmNetPerHour: farmRows.length ? median(farmRows.map((r) => r.farm.perHour)) : 0,
     verdictCounts };
-  // audit trail: placebo terms on trial, band honesty, snapshot checksum, never-ranked names
+  // audit trail: decoy terms tried, stated-vs-measured bands, ledger fingerprint, off-board names
   const PLACEBOS: [string, (p: Proto) => number][] = [
-    ['slug length', (p) => p.slug.length / 10],
+    ['TVL digit sum', (p) => String(Math.floor(p.tvl_usd)).split('').reduce((s, d) => s + Number(d), 0) / 50],
     ['vowel share of name', (p) => (p.name.match(/[aeiou]/gi)?.length ?? 0) / Math.max(1, p.name.length)],
     ['chain-name length', (p) => (p.chains[0]?.length ?? 0) / 10],
   ];
@@ -349,7 +349,7 @@ export function buildRadar(snap: Snapshot) {
   for (const p of snap.protocols) mix(`${p.slug}|${p.tvl_usd}|${p.mcap_usd ?? ''}|${p.symbol ?? ''};`);
   const checksum = hash.toString(16).padStart(8, '0');
   const boardTotal = rows.reduce((s, r) => s + r.implied, 0);
-  const neverRanked = [
+  const offBoard = [
     ...[...trading].sort((a, b) => b.tvl_usd - a.tvl_usd).slice(0, 3)
       .map((p) => ({ name: p.name, tvl: p.tvl_usd, why: `trades (${p.symbol ?? p.gecko_id}) — comp` })),
     ...asideByReason.slice(0, 4).map(({ reason }) => {
@@ -361,9 +361,9 @@ export function buildRadar(snap: Snapshot) {
     valueCoef, oddsCoef, catRates, derivation, farmEcon,
     counts: { total: snap.protocols.length, ranked: ranked.length, trading: trading.length, aside: aside.length,
       watchlist: snap.watchlist.length, watchCovered: rows.filter((r) => r.watchlist).length },
-    asideByReason, termTests, keptTerms: [...kept], placebos, bandHonesty, checksum, boardTotal, neverRanked,
+    asideByReason, termTests, keptTerms: [...kept], placebos, bandHonesty, checksum, boardTotal, offBoard,
     validation: { value: vVal, odds: { brier: oVal.brier, auc: oVal.auc }, deciles: oVal.deciles },
-    farmCount: rows.filter((r) => r.farm.verdict === 'FARM').length,
+    farmCount: rows.filter((r) => r.farm.verdict === 'WORK').length,
     rows: rows.map((r: any) => ({ ...r, farm: { ...r.farm } })) };
   return { board, radar };
 }
