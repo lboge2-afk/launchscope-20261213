@@ -21,10 +21,12 @@ P25–P75 range, odds Brier 0.148 and AUC 0.841. Every model term survives
 a printed held-out ablation test, and the fitted coefficients, a worked
 implied-value derivation, and the farm economics are all on the cover.
 
-Farm verdicts cost a $7,500 reference position over 12 weeks — gas by
-chain, 4% carry, hours worked, and only 35% of supply assumed to reach
-farmers — and each ranked protocol carries its own concrete plan with
-net dollars per hour.
+Work verdicts (WORK / THIN / PASS) cost a $6,000 reference stake held
+for 10 weeks — gas by chain, 4% carry, hours worked, and only 35% of
+supply assumed to reach workers — and each ranked protocol carries its
+own concrete plan with net dollars per hour. Nonsense decoy terms are
+tried against both models on the cover and rejected with their numbers
+printed.
 
 Run it with Node 22 or later:
 
