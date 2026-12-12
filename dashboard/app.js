@@ -30,7 +30,7 @@ function accounting() {
     return `<tr><td>${esc(a.reason)}</td><td>${a.n}</td>${b ? `<td>${esc(b.reason)}</td><td>${b.n}</td>` : '<td></td><td></td>'}</tr>`;
   }).join('');
   const terms = R.termTests.map((t) => `<tr><td>${esc(t.term)}</td><td>×${t.valueMiss.toFixed(2)}</td>
-    <td>${t.oddsBrier.toFixed(3)}</td><td>${t.oddsAuc.toFixed(3)}</td>
+    <td>×${t.wfMiss.toFixed(2)}</td><td>${t.oddsBrier.toFixed(3)}</td><td>${t.oddsAuc.toFixed(3)}</td>
     <td class="${t.kept ? 'kept' : 'out'}">${t.kept ? 'kept' : 'cut'}</td></tr>`).join('');
   return `<div class="panel"><h3>Where all ${c.total} protocols went</h3>
   <table class="mini acct"><colgroup><col class="al"><col class="an"><col class="al"><col class="an"></colgroup>
@@ -39,10 +39,14 @@ function accounting() {
   <td>Token trading (comps)</td><td>${c.trading}</td></tr>
   ${rows}
   <tr><td><b>Snapshot total</b></td><td><b>${c.total}</b></td><td>Watchlist ★</td><td><b>${c.watchCovered}/${c.watchlist}</b></td></tr></table>
-  <p>${c.ranked}+${c.trading}+${c.aside}=${c.total} · clean comps cap/TVL [0.05,2] n=${R.comps}, cap ${money(R.cap)} P80.</p>
+  <p>${c.ranked}+${c.trading}+${c.aside}=${c.total} · clean comps cap/TVL [0.05,2] n=${R.comps}, cap ${money(R.cap)} P80.<br>
+  Watchlist ★ 40 ranked + ${c.offListRanked} off-list ranked · ${c.watchTop20} of top 20 are ★ · median ★ rank ${c.medianWatchRank}.</p>
   <h3 class="teal" style="margin-top:8px">Terms dropped one at a time — held out</h3>
-  <table class="mini"><tr><th>Term removed</th><th>Value miss</th><th>Brier</th><th>AUC</th><th></th></tr>${terms}</table>
-  <p>Surviving terms: ${R.keptTerms.join(', ')} · no name is hardcoded.</p></div>`;
+  <table class="mini"><tr><th>Term removed</th><th>Miss</th><th>WF miss</th><th>Brier</th><th>AUC</th><th></th></tr>
+  <tr><td><b>Full model (all terms)</b></td><td><b>×${R.validation.value.medianMiss.toFixed(2)}</b></td>
+  <td><b>×${R.validation.value.wfMiss.toFixed(2)}</b></td><td><b>${R.validation.odds.brier.toFixed(3)}</b></td>
+  <td><b>${R.validation.odds.auc.toFixed(3)}</b></td><td></td></tr>${terms}</table>
+  <p>Each row drops one term and re-tests held out; every drop hurts somewhere, so all five survive. No name is hardcoded.</p></div>`;
 }
 function coefficients() {
   const labels = [...new Set(R.valueCoef.flatMap((m) => m.rows.map(([l]) => l)))];
@@ -81,6 +85,7 @@ function audit() {
   <table class="mini">
   <tr><td>Value band P25–P75, stated coverage</td><td>${pct(bh.stated)}</td></tr>
   <tr><td>Measured held-out coverage</td><td><b>${pct(bh.measured)}</b></td></tr>
+  <tr><td>Wide band P10–P90, stated ${pct(bh.stated90)} → measured</td><td><b>${pct(bh.measured90)}</b></td></tr>
   <tr><td>Odds deciles, mean |stated − realised|</td><td>${pct(bh.oddsMae, 1)}</td></tr></table>
   <h3 class="teal" style="margin-top:6px">Ledger cross-check</h3>
   <table class="mini">
@@ -99,25 +104,27 @@ function derivation() {
     .replace('chains capped /4', 'chains').replace('undated flag', 'undated')
     .replace('age capped 6y', 'age6').replace('size spline ', 'spl')
     .replace('category launch rate', 'catrate').replace('category rate x size', 'cat×size');
-  const readings = d.readings.map((r) => `<tr><td>${esc(r.reading)}: ${r.parts.map(([l, x, w]) =>
+  const readings = d.readings.map((r) => `<tr><td><span class="step">2</span>${esc(r.reading)}: ${r.parts.map(([l, x, w]) =>
     `${short(l)} ${sgn(x * w, 2)}`).join(' ')} cat ${sgn(r.catEffect, 2)}</td>
     <td>${r.logValue.toFixed(3)}</td></tr>`).join('');
   const oddsLine = d.oddsParts.map(([l, x, w]) => `${short(l)} ${sgn(x * w, 2)}`).join(' ');
   return `<div class="panel"><h3>Worked example — #${d.rank} ${esc(d.name.split(' ')[0])}, step by step</h3>
   <table class="mini">
-  <tr><td>TVL ${money(d.tvl)} size=${d.lt.toFixed(2)} · age ${d.age === null ? 'undated' : `${d.age.toFixed(1)}y`} · 7d ${d.change7d === null ? '—' : `${d.change7d.toFixed(1)}%`} · ${esc(d.category)}</td><td></td></tr>
+  <tr><td><span class="step">1</span>TVL ${money(d.tvl)} size=${d.lt.toFixed(2)} · age ${d.age === null ? 'undated' : `${d.age.toFixed(1)}y`} · 7d ${d.change7d === null ? '—' : `${d.change7d.toFixed(1)}%`} · ${esc(d.category)}</td><td></td></tr>
   ${readings}
-  <tr><td>Mean log10 value → value if it launches</td><td><b>${money(d.value)}</b></td></tr>
-  <tr><td>Odds logit: ${oddsLine}</td><td>${d.logit.toFixed(2)}</td></tr>
+  <tr><td><span class="step">3</span>Mean log10 value → value if it launches</td><td><b>${money(d.value)}</b></td></tr>
+  <tr><td><span class="step">4</span>Odds logit: ${oddsLine}</td><td>${d.logit.toFixed(2)}</td></tr>
   <tr><td>Launch odds = 1/(1+e<sup>−logit</sup>)</td><td><b>${pct(d.odds, 1)}</b></td></tr>
-  <tr><td><b>Implied = ${money(d.value)} × ${pct(d.odds, 1)}</b> (range ${money(d.lo)}–${money(d.hi)})</td><td><b>${money(d.implied)}</b></td></tr></table>
+  <tr><td><span class="step">5</span><b>Implied = ${money(d.value)} × ${pct(d.odds, 1)}</b> (range ${money(d.lo)}–${money(d.hi)})</td><td><b>${money(d.implied)}</b></td></tr></table>
   <h3 class="teal" style="margin-top:8px">Work economics — every call costed</h3>
   <table class="mini">
   <tr><td>Stake $${fe.position.toLocaleString('en-US')} · ${fe.weeks}wk · carry ${pct(fe.carryRate)} −${money(fe.carry)} · worker share ${pct(fe.farmerShare)}</td><td></td></tr>
   <tr><td>Gas 6 tx: ${fe.gasExamples.map(([c, g]) => `${esc(c)} $${g.toFixed(0)}`).join(' · ')} · hours ${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h</td><td></td></tr>
   <tr><td>${esc(d.name.split(' ')[0])}: expected ${money(d.farm.expected)} − gas ${money(d.farm.gas)} − carry ${money(d.farm.carry)}</td>
   <td><b>${money(d.farm.net)} · $${d.farm.perHour.toFixed(0)}/h ${d.farm.verdict}</b></td></tr>
-  <tr><td>Median WORK net</td><td>$${fe.medianFarmNetPerHour.toFixed(0)}/h</td></tr></table></div>`;
+  <tr><td>Median WORK net</td><td>$${fe.medianFarmNetPerHour.toFixed(0)}/h</td></tr>
+  <tr><td>Net $/h spread P25–median–P75: WORK $${fe.distribution.WORK.p25.toFixed(0)}–$${fe.distribution.WORK.median.toFixed(0)}–$${fe.distribution.WORK.p75.toFixed(0)} · THIN $${fe.distribution.THIN.p25.toFixed(0)}–$${fe.distribution.THIN.median.toFixed(0)}–$${fe.distribution.THIN.p75.toFixed(0)} · PASS $${fe.distribution.PASS.p25.toFixed(0)}–$${fe.distribution.PASS.median.toFixed(0)}–$${fe.distribution.PASS.p75.toFixed(0)}</td><td></td></tr>
+  <tr><td>THIN pays per hour but fails the odds/size gate — that is why it is not WORK.</td><td></td></tr></table></div>`;
 }
 function boardRows() {
   let rows = R.rows.filter((r) =>
@@ -136,7 +143,7 @@ function board() {
   const body = rows.slice(0, 60).map((r) => `<tr class="row" data-slug="${r.slug}">
     <td>${r.rank}</td>
     <td class="l"><span class="name">${esc(r.name)}</span>${r.watchlist ? ' <span class="watch">★</span>' : ''}
-      <span class="sub">${esc(r.category)} · ${esc(r.chains.slice(0, 3).join(', '))}</span></td>
+      <span class="sub">${esc(r.category)} · band #${r.rankLo}–#${r.rankHi}</span></td>
     <td>${money(r.tvl)}</td><td>${r.change7d === null ? '—' : `${r.change7d > 0 ? '+' : ''}${r.change7d.toFixed(1)}%`}</td>
     <td>${r.age === null ? 'undated' : `${r.age.toFixed(1)}y`}</td>
     <td><span class="odds"><i style="width:${Math.round(r.odds * 100)}%"></i></span>${pct(r.odds)}</td>
@@ -169,7 +176,9 @@ function board() {
   ${th('implied', 'Implied (P25–P75)')}<th>Stake</th><th>Gas</th><th>Carry</th><th>Hours</th>
   ${th('verdict', 'Verdict')}${th('perHour', 'Net $/h')}</tr>${body}</table>
   <p class="boardfoot">Work econ per row: $6,000 stake held 10 weeks, gas = 6 tx on the cheapest named chain,
-  carry at 4% p.a., hours worked, net $/h after gas + carry at 35% worker share.</p></div>`;
+  carry at 4% p.a., hours worked, net $/h after gas + carry at 35% worker share.
+  Rank band = P10–P90 over ${R.farmEcon.bootReps} bootstrap refits of both models.
+  ${verdictFilter !== 'all' ? `${verdictFilter} net $/h spread P25–median–P75: $${R.farmEcon.distribution[verdictFilter].p25.toFixed(0)}–$${R.farmEcon.distribution[verdictFilter].median.toFixed(0)}–$${R.farmEcon.distribution[verdictFilter].p75.toFixed(0)} over ${rows.length} rows.` : ''}</p></div>`;
 }
 function calibration() {
   return R.validation.deciles.filter((d) => d.n > 0).map((d) =>
@@ -185,7 +194,9 @@ function rail() {
   <div class="big">${money(r.implied)} implied · ${pct(r.odds)} odds · ${r.farm.verdict} $${r.farm.perHour.toFixed(0)}/h</div>
   <p class="dek">${esc(r.category)} on ${esc(r.chains.join(', '))} — ${money(r.tvl)} TVL,
   ${r.age === null ? 'undated' : `${r.age.toFixed(1)}y tracked, no token recorded`}.
-  Value if launches ${money(r.value)}, range ${money(r.lo)}–${money(r.hi)}.</p>
+  Value if launches ${money(r.value)}, range ${money(r.lo)}–${money(r.hi)}.
+  Rank band #${r.rankLo}–#${r.rankHi} (${R.farmEcon.bootReps} bootstrap refits).
+  Sensitivity: TVL halved → ${money(r.sens.half)} implied, TVL doubled → ${money(r.sens.double)}.</p>
   <table class="mini"><tr><th>Nearest priced peers</th><th>TVL</th><th>Cap</th><th>Cap/TVL</th></tr>${peers}</table>
   <h3 class="teal" style="margin-top:8px">Odds calibration — held out</h3>${calibration()}
   <h3 style="margin-top:8px">Work plan — ${r.farm.verdict}</h3>
@@ -195,7 +206,8 @@ function rail() {
 function detail(r) {
   const peers = r.nearPeers.map((p) => `<tr><td>${esc(p.name)}</td><td>${money(p.tvl)}</td>
     <td>${money(p.mcap)}</td><td>×${p.ratio.toFixed(2)}</td></tr>`).join('');
-  const sens = [0.5, 1, 2].map((m) => `<tr><td>TVL ×${m}</td><td>${money(r.implied * Math.pow(m, 0.55))}</td></tr>`).join('');
+  const sens = [[0.5, r.sens.half], [1, r.implied], [2, r.sens.double]]
+    .map(([m, v]) => `<tr><td>TVL ×${m}</td><td>${money(v)}</td></tr>`).join('');
   return `<section class="panel detail" id="detail">
   <h2>#${r.rank} ${esc(r.name)}${r.watchlist ? ' ★' : ''}</h2>
   <p class="dek">${esc(r.category)} on ${esc(r.chains.join(', '))} — ${money(r.tvl)} TVL,
@@ -208,7 +220,8 @@ function detail(r) {
       <tr><td>Category effect (shrunk)</td><td>×${Math.pow(10, r.catEffect).toFixed(2)}</td></tr>
       <tr><td>Launch odds</td><td>${pct(r.odds, 1)}</td></tr>
       <tr><td><b>Implied value</b></td><td><b>${money(r.implied)}</b></td></tr>
-      <tr><td>Stated range P25–P75</td><td>${money(r.lo)} – ${money(r.hi)}</td></tr></table>
+      <tr><td>Stated range P25–P75</td><td>${money(r.lo)} – ${money(r.hi)}</td></tr>
+      <tr><td>Rank band, ${R.farmEcon.bootReps} bootstrap refits</td><td>#${r.rankLo} – #${r.rankHi}</td></tr></table>
       <h3 class="teal" style="margin-top:8px">Sensitivity</h3><table class="mini">${sens}</table></div>
     <div class="panel"><h3>Nearest priced peers</h3>
       <table class="mini"><tr><th>Peer</th><th>TVL</th><th>Market cap</th><th>Cap/TVL</th></tr>${peers}</table>
