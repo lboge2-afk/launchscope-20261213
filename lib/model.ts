@@ -54,7 +54,8 @@ const dot = (w: number[], x: number[]) => w.reduce((s, a, i) => s + a * x[i]!, 0
 
 /* ---- value model: log10(mcap, capped), three age readings averaged (log / sqrt / full) ---- */
 const AGE_READINGS = ['log-age', 'sqrt-age', 'full-age'] as const;
-function valueFeats(p: Proto, asOf: string, terms: Set<string>, reading: number): number[] {
+function valueFeats(p: Proto, asOf: string, terms: Set<string>, reading: number,
+  extra?: (p: Proto) => number): number[] {
   const lt = Math.log10(p.tvl_usd) - 7.5, age = ageYears(p, asOf), a = age ?? 1.5;
   const f = [1, lt];
   if (terms.has('curve')) f.push(lt * lt);
@@ -65,6 +66,7 @@ function valueFeats(p: Proto, asOf: string, terms: Set<string>, reading: number)
   }
   if (terms.has('growth')) f.push(clamp((p.change_7d ?? 0) / 50, -1, 1));
   if (terms.has('chains')) f.push(Math.min(p.chains.length, 8) / 4);
+  if (extra) f.push(extra(p));
   return f;
 }
 function valueLabels(terms: Set<string>, reading: number): string[] {
@@ -77,9 +79,10 @@ function valueLabels(terms: Set<string>, reading: number): string[] {
   return f;
 }
 type ValueFit = { members: { w: number[]; cat: Map<string, number> }[]; cap: number; terms: Set<string> };
-function fitValueOne(train: Proto[], asOf: string, cap: number, terms: Set<string>, reading: number) {
+function fitValueOne(train: Proto[], asOf: string, cap: number, terms: Set<string>, reading: number,
+  extra?: (p: Proto) => number) {
   const target = (p: Proto) => Math.log10(Math.min(p.mcap_usd!, cap));
-  const X = train.map((p) => valueFeats(p, asOf, terms, reading)), y = train.map(target);
+  const X = train.map((p) => valueFeats(p, asOf, terms, reading, extra)), y = train.map(target);
   let w = ridge(X, y, 1);
   for (let it = 0; it < 25; it++) { // Huber IRLS: giants cannot bend the curve
     const r = y.map((v, k) => v - dot(w, X[k]!));
@@ -91,22 +94,24 @@ function fitValueOne(train: Proto[], asOf: string, cap: number, terms: Set<strin
   for (const p of train) {
     const key = p.category ?? 'Uncategorised';
     if (!resid.has(key)) resid.set(key, []);
-    resid.get(key)!.push(target(p) - dot(w, valueFeats(p, asOf, terms, reading)));
+    resid.get(key)!.push(target(p) - dot(w, valueFeats(p, asOf, terms, reading, extra)));
   }
   const cat = new Map([...resid].map(([c, v]) => [c, terms.has('category') ? v.reduce((a, b) => a + b, 0) / (v.length + 4) : 0]));
   return { w, cat };
 }
-function fitValue(train: Proto[], asOf: string, cap: number, terms: Set<string>): ValueFit {
-  return { members: [0, 1, 2].map((r) => fitValueOne(train, asOf, cap, terms, r)), cap, terms };
+function fitValue(train: Proto[], asOf: string, cap: number, terms: Set<string>,
+  extra?: (p: Proto) => number): ValueFit {
+  return { members: [0, 1, 2].map((r) => fitValueOne(train, asOf, cap, terms, r, extra)), cap, terms };
 }
-const memberLog = (fit: ValueFit, p: Proto, asOf: string, r: number) =>
-  dot(fit.members[r]!.w, valueFeats(p, asOf, fit.terms, r)) + (fit.members[r]!.cat.get(p.category ?? 'Uncategorised') ?? 0);
-const predictValue = (fit: ValueFit, p: Proto, asOf: string) =>
-  Math.pow(10, (memberLog(fit, p, asOf, 0) + memberLog(fit, p, asOf, 1) + memberLog(fit, p, asOf, 2)) / 3);
+const memberLog = (fit: ValueFit, p: Proto, asOf: string, r: number, extra?: (p: Proto) => number) =>
+  dot(fit.members[r]!.w, valueFeats(p, asOf, fit.terms, r, extra)) + (fit.members[r]!.cat.get(p.category ?? 'Uncategorised') ?? 0);
+const predictValue = (fit: ValueFit, p: Proto, asOf: string, extra?: (p: Proto) => number) =>
+  Math.pow(10, (memberLog(fit, p, asOf, 0, extra) + memberLog(fit, p, asOf, 1, extra) + memberLog(fit, p, asOf, 2, extra)) / 3);
 
 /* ---- odds model: ridge logistic (Newton) on the peer record, size spline + category rate ---- */
 const SPLINE_KNOTS = [-1, -0.3, 0.4, 1];
-function oddsFeats(p: Proto, asOf: string, catRate: number, terms: Set<string>): number[] {
+function oddsFeats(p: Proto, asOf: string, catRate: number, terms: Set<string>,
+  extra?: (p: Proto) => number): number[] {
   const lt = Math.log10(p.tvl_usd) - 7.5, age = ageYears(p, asOf), a = age ?? 1.5;
   const f = [1, lt];
   if (terms.has('curve')) for (const k of SPLINE_KNOTS) f.push(Math.max(0, lt - k));
@@ -114,6 +119,7 @@ function oddsFeats(p: Proto, asOf: string, catRate: number, terms: Set<string>):
   if (terms.has('growth')) f.push(clamp((p.change_7d ?? 0) / 50, -1, 1));
   if (terms.has('chains')) f.push(minChains(p));
   if (terms.has('category')) f.push(catRate, catRate * lt);
+  if (extra) f.push(extra(p));
   return f;
 }
 const minChains = (p: Proto) => Math.min(p.chains.length, 8) / 4;
@@ -127,7 +133,7 @@ function oddsLabels(terms: Set<string>): string[] {
   return f;
 }
 type OddsFit = { w: number[]; rates: Map<string, number>; base: number; terms: Set<string> };
-function fitOdds(train: Proto[], asOf: string, terms: Set<string>): OddsFit {
+function fitOdds(train: Proto[], asOf: string, terms: Set<string>, extra?: (p: Proto) => number): OddsFit {
   const base = train.reduce((s, p) => s + (live(p) ? 1 : 0), 0) / train.length;
   const byCat = new Map<string, number[]>();
   for (const p of train) {
@@ -136,7 +142,7 @@ function fitOdds(train: Proto[], asOf: string, terms: Set<string>): OddsFit {
     byCat.get(key)!.push(live(p) ? 1 : 0);
   }
   const rates = new Map([...byCat].map(([c, v]) => [c, (v.reduce((a, b) => a + b, 0) + 8 * base) / (v.length + 8) - base]));
-  const X = train.map((p) => oddsFeats(p, asOf, rates.get(p.category ?? 'Uncategorised') ?? 0, terms));
+  const X = train.map((p) => oddsFeats(p, asOf, rates.get(p.category ?? 'Uncategorised') ?? 0, terms, extra));
   const y = train.map((p) => (live(p) ? 1 : 0));
   const n = X[0]!.length, lam = 0.5;
   let w = new Array(n).fill(0);
@@ -156,38 +162,39 @@ function fitOdds(train: Proto[], asOf: string, terms: Set<string>): OddsFit {
   }
   return { w, rates, base, terms };
 }
-const oddsLogit = (fit: OddsFit, p: Proto, asOf: string) =>
-  dot(fit.w, oddsFeats(p, asOf, fit.rates.get(p.category ?? 'Uncategorised') ?? 0, fit.terms));
-const predictOdds = (fit: OddsFit, p: Proto, asOf: string) =>
-  1 / (1 + Math.exp(-clamp(oddsLogit(fit, p, asOf), -30, 30)));
+const oddsLogit = (fit: OddsFit, p: Proto, asOf: string, extra?: (p: Proto) => number) =>
+  dot(fit.w, oddsFeats(p, asOf, fit.rates.get(p.category ?? 'Uncategorised') ?? 0, fit.terms, extra));
+const predictOdds = (fit: OddsFit, p: Proto, asOf: string, extra?: (p: Proto) => number) =>
+  1 / (1 + Math.exp(-clamp(oddsLogit(fit, p, asOf, extra), -30, 30)));
 
 /* ---- validation: 5-fold held-out + walk-forward by listing date; term ablation ---- */
-function validateValue(comps: Proto[], asOf: string, cap: number, terms: Set<string>) {
+function validateValue(comps: Proto[], asOf: string, cap: number, terms: Set<string>,
+  extra?: (p: Proto) => number) {
   const errs: number[] = [], cover: boolean[] = [];
   for (let f = 0; f < 5; f++) {
-    const fit = fitValue(comps.filter((p) => foldOf(p.slug) !== f), asOf, cap, terms);
+    const fit = fitValue(comps.filter((p) => foldOf(p.slug) !== f), asOf, cap, terms, extra);
     const trainErr = comps.filter((p) => foldOf(p.slug) !== f)
-      .map((p) => Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(fit, p, asOf)));
+      .map((p) => Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(fit, p, asOf, extra)));
     const lo = quantile(trainErr, 0.25), hi = quantile(trainErr, 0.75);
     for (const p of comps.filter((q) => foldOf(q.slug) === f)) {
-      const e = Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(fit, p, asOf));
+      const e = Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(fit, p, asOf, extra));
       errs.push(Math.abs(e)); cover.push(e >= lo && e <= hi);
     }
   }
   const dated = comps.filter((p) => p.listed_at).sort((a, b) => a.listed_at!.localeCompare(b.listed_at!));
   const cut = Math.floor(dated.length * 0.6);
-  const wfFit = fitValue(dated.slice(0, cut), asOf, cap, terms);
+  const wfFit = fitValue(dated.slice(0, cut), asOf, cap, terms, extra);
   const wfErrs = dated.slice(cut).map((p) =>
-    Math.abs(Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(wfFit, p, asOf))));
+    Math.abs(Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(wfFit, p, asOf, extra))));
   return { medianMiss: Math.pow(10, median(errs)), wfMiss: Math.pow(10, median(wfErrs)),
     rangeCover: cover.filter(Boolean).length / cover.length };
 }
-function validateOdds(peers: Proto[], asOf: string, terms: Set<string>) {
+function validateOdds(peers: Proto[], asOf: string, terms: Set<string>, extra?: (p: Proto) => number) {
   const preds: [number, number][] = [];
   for (let f = 0; f < 5; f++) {
-    const fit = fitOdds(peers.filter((p) => foldOf(p.slug) !== f), asOf, terms);
+    const fit = fitOdds(peers.filter((p) => foldOf(p.slug) !== f), asOf, terms, extra);
     for (const p of peers.filter((q) => foldOf(q.slug) === f))
-      preds.push([predictOdds(fit, p, asOf), live(p) ? 1 : 0]);
+      preds.push([predictOdds(fit, p, asOf, extra), live(p) ? 1 : 0]);
   }
   const brier = preds.reduce((s, [pr, t]) => s + (pr - t) ** 2, 0) / preds.length;
   const pos = preds.filter(([, t]) => t).map(([pr]) => pr), neg = preds.filter(([, t]) => !t).map(([pr]) => pr);
@@ -253,12 +260,12 @@ export function buildRadar(snap: Snapshot) {
   const peers = [...trading, ...ranked];
   const ALL = new Set(['curve', 'age', 'growth', 'chains', 'category']);
   // term ablation, held-out: a term stays only if removing it hurts
-  const termTests: { term: string; valueMiss: number; oddsBrier: number; kept: boolean }[] = [];
+  const termTests: { term: string; valueMiss: number; oddsBrier: number; oddsAuc: number; kept: boolean }[] = [];
   const fullV = validateValue(comps, asOf, cap, ALL), fullO = validateOdds(peers, asOf, ALL);
   for (const term of ALL) {
     const without = new Set([...ALL].filter((t) => t !== term));
     const v = validateValue(comps, asOf, cap, without), o = validateOdds(peers, asOf, without);
-    termTests.push({ term, valueMiss: v.medianMiss, oddsBrier: o.brier,
+    termTests.push({ term, valueMiss: v.medianMiss, oddsBrier: o.brier, oddsAuc: o.auc,
       kept: v.medianMiss > fullV.medianMiss * 1.005 || o.brier > fullO.brier * 1.005 });
   }
   const kept = new Set(termTests.filter((t) => t.kept).map((t) => t.term));
@@ -322,11 +329,39 @@ export function buildRadar(snap: Snapshot) {
     hoursMin: Math.min(...rows.map((r) => r.farm.hours)), hoursMax: Math.max(...rows.map((r) => r.farm.hours)),
     medianFarmNetPerHour: farmRows.length ? median(farmRows.map((r) => r.farm.perHour)) : 0,
     verdictCounts };
+  // audit trail: placebo terms on trial, band honesty, snapshot checksum, never-ranked names
+  const PLACEBOS: [string, (p: Proto) => number][] = [
+    ['slug length', (p) => p.slug.length / 10],
+    ['vowel share of name', (p) => (p.name.match(/[aeiou]/gi)?.length ?? 0) / Math.max(1, p.name.length)],
+    ['chain-name length', (p) => (p.chains[0]?.length ?? 0) / 10],
+  ];
+  const placebos = PLACEBOS.map(([name, fn]) => {
+    const v = validateValue(comps, asOf, cap, kept, fn), o = validateOdds(peers, asOf, kept, fn);
+    return { name, valueMiss: v.medianMiss, oddsBrier: o.brier, oddsAuc: o.auc,
+      rejected: !(v.medianMiss < vVal.medianMiss * 0.995 || o.brier < oVal.brier * 0.995) };
+  });
+  const bandHonesty = { stated: 0.5, measured: vVal.rangeCover,
+    oddsMae: oVal.deciles.filter((d) => d.n > 0)
+      .reduce((s, d) => s + Math.abs(d.stated - d.realised) * d.n, 0) /
+      Math.max(1, oVal.deciles.reduce((s, d) => s + d.n, 0)) };
+  let hash = 0x811c9dc5;
+  const mix = (t: string) => { for (let i = 0; i < t.length; i++) { hash ^= t.charCodeAt(i); hash = Math.imul(hash, 0x01000193) >>> 0; } };
+  for (const p of snap.protocols) mix(`${p.slug}|${p.tvl_usd}|${p.mcap_usd ?? ''}|${p.symbol ?? ''};`);
+  const checksum = hash.toString(16).padStart(8, '0');
+  const boardTotal = rows.reduce((s, r) => s + r.implied, 0);
+  const neverRanked = [
+    ...[...trading].sort((a, b) => b.tvl_usd - a.tvl_usd).slice(0, 3)
+      .map((p) => ({ name: p.name, tvl: p.tvl_usd, why: `trades (${p.symbol ?? p.gecko_id}) — comp` })),
+    ...asideByReason.slice(0, 4).map(({ reason }) => {
+      const top = aside.filter((a) => a.reason === reason).sort((a, b) => b.p.tvl_usd - a.p.tvl_usd)[0]!;
+      return { name: top.p.name, tvl: top.p.tvl_usd, why: reason };
+    }),
+  ];
   const radar = { asOf, source: snap.source, floor: snap.floor_usd, cap, comps: comps.length, peers: peers.length,
     valueCoef, oddsCoef, catRates, derivation, farmEcon,
     counts: { total: snap.protocols.length, ranked: ranked.length, trading: trading.length, aside: aside.length,
       watchlist: snap.watchlist.length, watchCovered: rows.filter((r) => r.watchlist).length },
-    asideByReason, termTests, keptTerms: [...kept],
+    asideByReason, termTests, keptTerms: [...kept], placebos, bandHonesty, checksum, boardTotal, neverRanked,
     validation: { value: vVal, odds: { brier: oVal.brier, auc: oVal.auc }, deciles: oVal.deciles },
     farmCount: rows.filter((r) => r.farm.verdict === 'FARM').length,
     rows: rows.map((r: any) => ({ ...r, farm: { ...r.farm } })) };
