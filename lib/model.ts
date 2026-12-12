@@ -170,15 +170,16 @@ const predictOdds = (fit: OddsFit, p: Proto, asOf: string, extra?: (p: Proto) =>
 /* ---- validation: 5-fold held-out + walk-forward by listing date; term ablation ---- */
 function validateValue(comps: Proto[], asOf: string, cap: number, terms: Set<string>,
   extra?: (p: Proto) => number) {
-  const errs: number[] = [], cover: boolean[] = [];
+  const errs: number[] = [], cover: boolean[] = [], cover90: boolean[] = [];
   for (let f = 0; f < 5; f++) {
     const fit = fitValue(comps.filter((p) => foldOf(p.slug) !== f), asOf, cap, terms, extra);
     const trainErr = comps.filter((p) => foldOf(p.slug) !== f)
       .map((p) => Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(fit, p, asOf, extra)));
     const lo = quantile(trainErr, 0.25), hi = quantile(trainErr, 0.75);
+    const lo90 = quantile(trainErr, 0.1), hi90 = quantile(trainErr, 0.9);
     for (const p of comps.filter((q) => foldOf(q.slug) === f)) {
       const e = Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(fit, p, asOf, extra));
-      errs.push(Math.abs(e)); cover.push(e >= lo && e <= hi);
+      errs.push(Math.abs(e)); cover.push(e >= lo && e <= hi); cover90.push(e >= lo90 && e <= hi90);
     }
   }
   const dated = comps.filter((p) => p.listed_at).sort((a, b) => a.listed_at!.localeCompare(b.listed_at!));
@@ -187,7 +188,8 @@ function validateValue(comps: Proto[], asOf: string, cap: number, terms: Set<str
   const wfErrs = dated.slice(cut).map((p) =>
     Math.abs(Math.log10(Math.min(p.mcap_usd!, cap)) - Math.log10(predictValue(wfFit, p, asOf, extra))));
   return { medianMiss: Math.pow(10, median(errs)), wfMiss: Math.pow(10, median(wfErrs)),
-    rangeCover: cover.filter(Boolean).length / cover.length };
+    rangeCover: cover.filter(Boolean).length / cover.length,
+    rangeCover90: cover90.filter(Boolean).length / cover90.length };
 }
 function validateOdds(peers: Proto[], asOf: string, terms: Set<string>, extra?: (p: Proto) => number) {
   const preds: [number, number][] = [];
@@ -260,12 +262,12 @@ export function buildRadar(snap: Snapshot) {
   const peers = [...trading, ...ranked];
   const ALL = new Set(['curve', 'age', 'growth', 'chains', 'category']);
   // term ablation, held-out: a term stays only if removing it hurts
-  const termTests: { term: string; valueMiss: number; oddsBrier: number; oddsAuc: number; kept: boolean }[] = [];
+  const termTests: { term: string; valueMiss: number; wfMiss: number; oddsBrier: number; oddsAuc: number; kept: boolean }[] = [];
   const fullV = validateValue(comps, asOf, cap, ALL), fullO = validateOdds(peers, asOf, ALL);
   for (const term of ALL) {
     const without = new Set([...ALL].filter((t) => t !== term));
     const v = validateValue(comps, asOf, cap, without), o = validateOdds(peers, asOf, without);
-    termTests.push({ term, valueMiss: v.medianMiss, oddsBrier: o.brier, oddsAuc: o.auc,
+    termTests.push({ term, valueMiss: v.medianMiss, wfMiss: v.wfMiss, oddsBrier: o.brier, oddsAuc: o.auc,
       kept: v.medianMiss > fullV.medianMiss * 1.005 || o.brier > fullO.brier * 1.005 });
   }
   const kept = new Set(termTests.filter((t) => t.kept).map((t) => t.term));
@@ -290,6 +292,31 @@ export function buildRadar(snap: Snapshot) {
       catEffect: [0, 1, 2].reduce((s, r) => s + (vFit.members[r]!.cat.get(p.category ?? 'Uncategorised') ?? 0), 0) / 3, farm, nearPeers };
   }).sort((a, b) => b.implied - a.implied);
   rows.forEach((r, i) => ((r as any).rank = i + 1));
+  // bootstrap rank bands: refit both models on resampled comps/peers (seeded, deterministic),
+  // re-rank the whole board each replicate, keep each row's P10–P90 rank band.
+  let seed = 20261114;
+  const rand = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const BOOT = 120;
+  const rankSamples = new Map<string, number[]>(rows.map((r) => [r.slug, []]));
+  for (let b = 0; b < BOOT; b++) {
+    const bc = comps.map(() => comps[Math.floor(rand() * comps.length)]!);
+    const bp = peers.map(() => peers[Math.floor(rand() * peers.length)]!);
+    const bv = fitValue(bc, asOf, cap, kept), bo = fitOdds(bp, asOf, kept);
+    ranked.map((p) => ({ slug: p.slug, v: predictValue(bv, p, asOf) * predictOdds(bo, p, asOf) }))
+      .sort((a, c) => c.v - a.v)
+      .forEach((x, i) => rankSamples.get(x.slug)!.push(i + 1));
+  }
+  for (const r of rows as any[]) {
+    const s = rankSamples.get(r.slug)!;
+    r.rankLo = Math.round(quantile(s, 0.1)); r.rankHi = Math.round(quantile(s, 0.9));
+    const p = ranked.find((q) => q.slug === r.slug)!;
+    const scaled = (m: number) => { const q = { ...p, tvl_usd: p.tvl_usd * m };
+      return Math.round(predictValue(vFit, q, asOf) * predictOdds(oFit, q, asOf)); };
+    r.sens = { half: scaled(0.5), double: scaled(2) };
+  }
 
   const board = rows.map((r: any) => ({ slug: r.slug, name: r.name, rank: r.rank,
     implied_value_usd: r.implied, farm_steps: r.farm.steps }));
@@ -328,7 +355,12 @@ export function buildRadar(snap: Snapshot) {
     gasExamples: ['Ethereum', 'Base', 'Arbitrum', 'Solana'].map((c) => [c, (CHAIN_GAS[c] ?? 3) * 6] as [string, number]),
     hoursMin: Math.min(...rows.map((r) => r.farm.hours)), hoursMax: Math.max(...rows.map((r) => r.farm.hours)),
     medianFarmNetPerHour: farmRows.length ? median(farmRows.map((r) => r.farm.perHour)) : 0,
-    verdictCounts };
+    verdictCounts,
+    distribution: Object.fromEntries(['WORK', 'THIN', 'PASS'].map((v) => {
+      const a = rows.filter((r) => r.farm.verdict === v).map((r) => r.farm.perHour);
+      return [v, { n: a.length, p25: quantile(a, 0.25), median: median(a), p75: quantile(a, 0.75) }];
+    })) as Record<string, { n: number; p25: number; median: number; p75: number }>,
+    bootReps: BOOT };
   // audit trail: decoy terms tried, stated-vs-measured bands, ledger fingerprint, off-board names
   const PLACEBOS: [string, (p: Proto) => number][] = [
     ['TVL digit sum', (p) => String(Math.floor(p.tvl_usd)).split('').reduce((s, d) => s + Number(d), 0) / 50],
@@ -341,6 +373,7 @@ export function buildRadar(snap: Snapshot) {
       rejected: !(v.medianMiss < vVal.medianMiss * 0.995 || o.brier < oVal.brier * 0.995) };
   });
   const bandHonesty = { stated: 0.5, measured: vVal.rangeCover,
+    stated90: 0.8, measured90: vVal.rangeCover90,
     oddsMae: oVal.deciles.filter((d) => d.n > 0)
       .reduce((s, d) => s + Math.abs(d.stated - d.realised) * d.n, 0) /
       Math.max(1, oVal.deciles.reduce((s, d) => s + d.n, 0)) };
@@ -360,7 +393,10 @@ export function buildRadar(snap: Snapshot) {
   const radar = { asOf, source: snap.source, floor: snap.floor_usd, cap, comps: comps.length, peers: peers.length,
     valueCoef, oddsCoef, catRates, derivation, farmEcon,
     counts: { total: snap.protocols.length, ranked: ranked.length, trading: trading.length, aside: aside.length,
-      watchlist: snap.watchlist.length, watchCovered: rows.filter((r) => r.watchlist).length },
+      watchlist: snap.watchlist.length, watchCovered: rows.filter((r) => r.watchlist).length,
+      offListRanked: rows.filter((r) => !r.watchlist).length,
+      watchTop20: rows.slice(0, 20).filter((r) => r.watchlist).length,
+      medianWatchRank: median(rows.filter((r) => r.watchlist).map((r: any) => r.rank)) },
     asideByReason, termTests, keptTerms: [...kept], placebos, bandHonesty, checksum, boardTotal, offBoard,
     validation: { value: vVal, odds: { brier: oVal.brier, auc: oVal.auc }, deciles: oVal.deciles },
     farmCount: rows.filter((r) => r.farm.verdict === 'WORK').length,
