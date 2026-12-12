@@ -20,28 +20,29 @@ function strip() {
     ${cell(v.odds.brier.toFixed(3), 'Odds Brier', `${R.peers} peers held out`)}
     ${cell(v.odds.auc.toFixed(3), 'Odds AUC', 'launch ranking power')}
     ${cell(`${R.counts.watchCovered}/${R.counts.watchlist}`, 'Watchlist covered', 'every house name ranked ★')}
-    ${cell(`${vc.FARM} FARM`, 'Worth farming', `${vc.MARGINAL} marginal · ${vc.SKIP} skip, costed`)}
+    ${cell(`${vc.WORK} WORK`, 'Pays to work', `${vc.THIN} thin · ${vc.PASS} pass, costed`)}
   </section>`;
 }
 function accounting() {
   const c = R.counts;
   const rows = Array.from({ length: Math.ceil(R.asideByReason.length / 2) }, (_, i) => {
     const a = R.asideByReason[i * 2], b = R.asideByReason[i * 2 + 1];
-    return `<tr><td>Aside — ${esc(a.reason)}</td><td>${a.n}</td>${b ? `<td>Aside — ${esc(b.reason)}</td><td>${b.n}</td>` : '<td></td><td></td>'}</tr>`;
+    return `<tr><td>${esc(a.reason)}</td><td>${a.n}</td>${b ? `<td>${esc(b.reason)}</td><td>${b.n}</td>` : '<td></td><td></td>'}</tr>`;
   }).join('');
   const terms = R.termTests.map((t) => `<tr><td>${esc(t.term)}</td><td>×${t.valueMiss.toFixed(2)}</td>
     <td>${t.oddsBrier.toFixed(3)}</td><td>${t.oddsAuc.toFixed(3)}</td>
     <td class="${t.kept ? 'kept' : 'out'}">${t.kept ? 'kept' : 'cut'}</td></tr>`).join('');
-  return `<div class="panel"><h3>Accounting — all ${c.total} protocols</h3>
-  <table class="mini"><tr><th>Disposition</th><th>n</th><th></th><th>n</th></tr>
-  <tr><td><b>Ranked pre-token</b> (no token recorded)</td><td><b>${c.ranked}</b></td>
-  <td>Token trading — comps, never ranked</td><td>${c.trading}</td></tr>
+  return `<div class="panel"><h3>Where all ${c.total} protocols went</h3>
+  <table class="mini acct"><colgroup><col class="al"><col class="an"><col class="al"><col class="an"></colgroup>
+  <tr><th>Disposition</th><th>n</th><th>Disposition</th><th>n</th></tr>
+  <tr><td><b>Ranked pre-token</b></td><td><b>${c.ranked}</b></td>
+  <td>Token trading (comps)</td><td>${c.trading}</td></tr>
   ${rows}
-  <tr><td><b>Total sealed snapshot</b></td><td><b>${c.total}</b></td><td>Watchlist covered ★</td><td><b>${c.watchCovered}/${c.watchlist}</b></td></tr></table>
+  <tr><td><b>Snapshot total</b></td><td><b>${c.total}</b></td><td>Watchlist ★</td><td><b>${c.watchCovered}/${c.watchlist}</b></td></tr></table>
   <p>${c.ranked}+${c.trading}+${c.aside}=${c.total} · clean comps cap/TVL [0.05,2] n=${R.comps}, cap ${money(R.cap)} P80.</p>
-  <h3 class="teal" style="margin-top:8px">Term ablation — held out</h3>
+  <h3 class="teal" style="margin-top:8px">Terms dropped one at a time — held out</h3>
   <table class="mini"><tr><th>Term removed</th><th>Value miss</th><th>Brier</th><th>AUC</th><th></th></tr>${terms}</table>
-  <p>Kept: ${R.keptTerms.join(', ')} · no hardcoded names.</p></div>`;
+  <p>Surviving terms: ${R.keptTerms.join(', ')} · no name is hardcoded.</p></div>`;
 }
 function coefficients() {
   const labels = [...new Set(R.valueCoef.flatMap((m) => m.rows.map(([l]) => l)))];
@@ -71,24 +72,24 @@ function audit() {
   const plac = R.placebos.map((p) => `<tr><td>${esc(p.name)}</td><td>×${p.valueMiss.toFixed(2)}</td>
     <td>${p.oddsBrier.toFixed(3)}</td><td>${p.oddsAuc.toFixed(3)}</td>
     <td class="${p.rejected ? 'out' : 'kept'}">${p.rejected ? 'rejected' : 'kept'}</td></tr>`).join('');
-  const never = R.neverRanked.map((n) => `<tr><td><b>${esc(n.name)}</b> ${money(n.tvl)}</td>
+  const never = R.offBoard.map((n) => `<tr><td><b>${esc(n.name)}</b> ${money(n.tvl)}</td>
     <td class="l">${esc(n.why)}</td></tr>`).join('');
-  return `<div class="panel"><h3>Audit trail — placebos on trial</h3>
-  <table class="mini"><tr><th>Placebo added</th><th>Value miss</th><th>Brier</th><th>AUC</th><th></th></tr>${plac}</table>
-  <p>Without them: ×${R.validation.value.medianMiss.toFixed(2)} / ${R.validation.odds.brier.toFixed(3)} / ${R.validation.odds.auc.toFixed(3)} — none earns its place.</p>
-  <h3 class="teal" style="margin-top:6px">Band honesty — stated vs measured</h3>
+  return `<div class="panel"><h3>Decoy check — nonsense terms tried</h3>
+  <table class="mini"><tr><th>Decoy added</th><th>Value miss</th><th>Brier</th><th>AUC</th><th></th></tr>${plac}</table>
+  <p>Without them: ×${R.validation.value.medianMiss.toFixed(2)} / ${R.validation.odds.brier.toFixed(3)} / ${R.validation.odds.auc.toFixed(3)} — no decoy earns a place.</p>
+  <h3 class="teal" style="margin-top:6px">Stated band vs measured outcome</h3>
   <table class="mini">
   <tr><td>Value band P25–P75, stated coverage</td><td>${pct(bh.stated)}</td></tr>
   <tr><td>Measured held-out coverage</td><td><b>${pct(bh.measured)}</b></td></tr>
   <tr><td>Odds deciles, mean |stated − realised|</td><td>${pct(bh.oddsMae, 1)}</td></tr></table>
-  <h3 class="teal" style="margin-top:6px">Reconciliation</h3>
+  <h3 class="teal" style="margin-top:6px">Ledger cross-check</h3>
   <table class="mini">
-  <tr><td>Snapshot checksum FNV-1a</td><td><b>${R.checksum}</b></td></tr>
-  <tr><td>Board total implied, printed</td><td>${money(R.boardTotal)}</td></tr>
-  <tr><td>Recomputed in page, ${R.rows.length} rows</td>
-  <td><b>${money(recomputed)} ${recomputed === R.boardTotal ? '✓ match' : '✗ MISMATCH'}</b></td></tr>
-  <tr><td>Accounting ${R.counts.ranked}+${R.counts.trading}+${R.counts.aside}</td><td><b>${R.counts.total} ✓</b></td></tr></table>
-  <h3 class="teal" style="margin-top:6px">Never ranked — named examples</h3>
+  <tr><td>Sealed snapshot fingerprint</td><td><b>${R.checksum}</b></td></tr>
+  <tr><td>Implied total, as printed</td><td>${money(R.boardTotal)}</td></tr>
+  <tr><td>Summed again in your browser, ${R.rows.length} rows</td>
+  <td><b>${money(recomputed)} ${recomputed === R.boardTotal ? '✓ agrees' : '✗ DISAGREES'}</b></td></tr>
+  <tr><td>Ranked + trading + shelved</td><td><b>${R.counts.total} ✓</b></td></tr></table>
+  <h3 class="teal" style="margin-top:6px">Off the board — named, with reasons</h3>
   <table class="mini">${never}</table></div>`;
 }
 function derivation() {
@@ -102,7 +103,7 @@ function derivation() {
     `${short(l)} ${sgn(x * w, 2)}`).join(' ')} cat ${sgn(r.catEffect, 2)}</td>
     <td>${r.logValue.toFixed(3)}</td></tr>`).join('');
   const oddsLine = d.oddsParts.map(([l, x, w]) => `${short(l)} ${sgn(x * w, 2)}`).join(' ');
-  return `<div class="panel"><h3>Worked derivation — #${d.rank} ${esc(d.name)}</h3>
+  return `<div class="panel"><h3>Worked example — #${d.rank} ${esc(d.name.split(' ')[0])}, step by step</h3>
   <table class="mini">
   <tr><td>TVL ${money(d.tvl)} size=${d.lt.toFixed(2)} · age ${d.age === null ? 'undated' : `${d.age.toFixed(1)}y`} · 7d ${d.change7d === null ? '—' : `${d.change7d.toFixed(1)}%`} · ${esc(d.category)}</td><td></td></tr>
   ${readings}
@@ -110,13 +111,13 @@ function derivation() {
   <tr><td>Odds logit: ${oddsLine}</td><td>${d.logit.toFixed(2)}</td></tr>
   <tr><td>Launch odds = 1/(1+e<sup>−logit</sup>)</td><td><b>${pct(d.odds, 1)}</b></td></tr>
   <tr><td><b>Implied = ${money(d.value)} × ${pct(d.odds, 1)}</b> (range ${money(d.lo)}–${money(d.hi)})</td><td><b>${money(d.implied)}</b></td></tr></table>
-  <h3 class="teal" style="margin-top:8px">Farm economics — every verdict costed</h3>
+  <h3 class="teal" style="margin-top:8px">Work economics — every call costed</h3>
   <table class="mini">
-  <tr><td>Position $${fe.position.toLocaleString('en-US')} / ${fe.weeks}wk · carry ${pct(fe.carryRate)} p.a. −${money(fe.carry)} · farmer share ${pct(fe.farmerShare)}</td><td></td></tr>
+  <tr><td>Stake $${fe.position.toLocaleString('en-US')} · ${fe.weeks}wk · carry ${pct(fe.carryRate)} −${money(fe.carry)} · worker share ${pct(fe.farmerShare)}</td><td></td></tr>
   <tr><td>Gas 6 tx: ${fe.gasExamples.map(([c, g]) => `${esc(c)} $${g.toFixed(0)}`).join(' · ')} · hours ${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h</td><td></td></tr>
-  <tr><td>${esc(d.name)}: expected ${money(d.farm.expected)} − gas ${money(d.farm.gas)} − carry ${money(d.farm.carry)}</td>
+  <tr><td>${esc(d.name.split(' ')[0])}: expected ${money(d.farm.expected)} − gas ${money(d.farm.gas)} − carry ${money(d.farm.carry)}</td>
   <td><b>${money(d.farm.net)} · $${d.farm.perHour.toFixed(0)}/h ${d.farm.verdict}</b></td></tr>
-  <tr><td>Median FARM net</td><td>$${fe.medianFarmNetPerHour.toFixed(0)}/h</td></tr></table></div>`;
+  <tr><td>Median WORK net</td><td>$${fe.medianFarmNetPerHour.toFixed(0)}/h</td></tr></table></div>`;
 }
 function boardRows() {
   let rows = R.rows.filter((r) =>
@@ -146,14 +147,14 @@ function board() {
     <td><span class="verdict v-${r.farm.verdict}">${r.farm.verdict}</span></td>
     <td>${r.farm.perHour >= 0 ? '$' : '−$'}${Math.abs(r.farm.perHour).toFixed(0)}/h</td></tr>`).join('');
   const vbtn = (v, label) => `<button class="vbtn ${verdictFilter === v ? 'on' : ''}" data-v="${v}">${label}</button>`;
-  return `<div class="panel"><div class="boardhead"><h3>Board — ranked by implied value</h3>
-    <span>implied = value if launches × launch odds · click a row for its dossier</span></div>
+  return `<div class="panel"><div class="boardhead"><h3>Ranked board — by implied launch value</h3>
+    <span>implied = value if launches × launch odds · click a row for its full file</span></div>
   <div class="controls">
     <input id="q" type="search" placeholder="Search name, slug, category" value="${esc(query)}">
     <select id="cat"><option value="all">All categories</option>${cats.map((c) =>
       `<option ${c === catFilter ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-    ${vbtn('all', `ALL ${R.counts.ranked}`)}${vbtn('FARM', `FARM ${vc.FARM}`)}
-    ${vbtn('MARGINAL', `MARGINAL ${vc.MARGINAL}`)}${vbtn('SKIP', `SKIP ${vc.SKIP}`)}
+    ${vbtn('all', `ALL ${R.counts.ranked}`)}${vbtn('WORK', `WORK ${vc.WORK}`)}
+    ${vbtn('THIN', `THIN ${vc.THIN}`)}${vbtn('PASS', `PASS ${vc.PASS}`)}
     <label><input id="watch" type="checkbox" ${watchOnly ? 'checked' : ''}> ★ watchlist</label>
     <select id="sortsel" title="Sort board">
       ${[['rank', 'Sort: rank'], ['implied', 'Sort: implied $'], ['perHour', 'Sort: net $/h'],
@@ -167,8 +168,8 @@ function board() {
   ${th('change7d', '7d')}${th('age', 'Age')}${th('odds', 'Launch odds')}${th('value', 'If launches')}
   ${th('implied', 'Implied (P25–P75)')}<th>Stake</th><th>Gas</th><th>Carry</th><th>Hours</th>
   ${th('verdict', 'Verdict')}${th('perHour', 'Net $/h')}</tr>${body}</table>
-  <p class="boardfoot">Farm econ per row: stake $7,500 for 12 weeks, gas = 6 tx on the cheapest named chain,
-  carry at 4% p.a., hours worked, net $/h after gas + carry at 35% farmer share.</p></div>`;
+  <p class="boardfoot">Work econ per row: $6,000 stake held 10 weeks, gas = 6 tx on the cheapest named chain,
+  carry at 4% p.a., hours worked, net $/h after gas + carry at 35% worker share.</p></div>`;
 }
 function calibration() {
   return R.validation.deciles.filter((d) => d.n > 0).map((d) =>
@@ -180,16 +181,16 @@ function rail() {
   const r = R.rows.find((x) => x.slug === R.derivation.slug) ?? R.rows[0];
   const peers = r.nearPeers.map((p) => `<tr><td>${esc(p.name)}</td><td>${money(p.tvl)}</td>
     <td>${money(p.mcap)}</td><td>×${p.ratio.toFixed(2)}</td></tr>`).join('');
-  return `<div class="panel rail"><h3>Dossier — #${r.rank} ${esc(r.name)}${r.watchlist ? ' ★' : ''}</h3>
+  return `<div class="panel rail"><h3>Protocol file — #${r.rank} ${esc(r.name)}${r.watchlist ? ' ★' : ''}</h3>
   <div class="big">${money(r.implied)} implied · ${pct(r.odds)} odds · ${r.farm.verdict} $${r.farm.perHour.toFixed(0)}/h</div>
   <p class="dek">${esc(r.category)} on ${esc(r.chains.join(', '))} — ${money(r.tvl)} TVL,
   ${r.age === null ? 'undated' : `${r.age.toFixed(1)}y tracked, no token recorded`}.
   Value if launches ${money(r.value)}, range ${money(r.lo)}–${money(r.hi)}.</p>
   <table class="mini"><tr><th>Nearest priced peers</th><th>TVL</th><th>Cap</th><th>Cap/TVL</th></tr>${peers}</table>
   <h3 class="teal" style="margin-top:8px">Odds calibration — held out</h3>${calibration()}
-  <h3 style="margin-top:8px">Farm plan — ${r.farm.verdict}</h3>
+  <h3 style="margin-top:8px">Work plan — ${r.farm.verdict}</h3>
   <ol class="steps">${r.farm.steps.slice(0, 3).map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-  <p>Full dossier: click any board row.</p></div>`;
+  <p>Full file: click any board row.</p></div>`;
 }
 function detail(r) {
   const peers = r.nearPeers.map((p) => `<tr><td>${esc(p.name)}</td><td>${money(p.tvl)}</td>
@@ -201,7 +202,7 @@ function detail(r) {
   ${r.age === null ? 'no listing date recorded' : `${r.age.toFixed(1)} years tracked with no token recorded`},
   launch odds ${pct(r.odds)}, implied ${money(r.implied)} (${money(r.lo)}–${money(r.hi)}).</p>
   <div class="dgrid">
-    <div class="panel"><h3>How the value is built</h3>
+    <div class="panel"><h3>Value build-up</h3>
       <table class="mini">
       <tr><td>Value if it launches</td><td>${money(r.value)}</td></tr>
       <tr><td>Category effect (shrunk)</td><td>×${Math.pow(10, r.catEffect).toFixed(2)}</td></tr>
@@ -212,9 +213,9 @@ function detail(r) {
     <div class="panel"><h3>Nearest priced peers</h3>
       <table class="mini"><tr><th>Peer</th><th>TVL</th><th>Market cap</th><th>Cap/TVL</th></tr>${peers}</table>
       <h3 class="teal" style="margin-top:8px">Odds calibration, held out</h3>${calibration()}</div>
-    <div class="panel"><h3>Farm plan — ${r.farm.verdict}</h3>
+    <div class="panel"><h3>Work plan — ${r.farm.verdict}</h3>
       <table class="mini">
-      <tr><td>Reference position</td><td>$${r.farm.position.toLocaleString('en-US')} / ${r.farm.weeks} weeks</td></tr>
+      <tr><td>Reference stake</td><td>$${r.farm.position.toLocaleString('en-US')} / ${r.farm.weeks} weeks</td></tr>
       <tr><td>Expected drop value</td><td>${money(r.farm.expected)}</td></tr>
       <tr><td>Gas + carry</td><td>−${money(r.farm.gas + r.farm.carry)}</td></tr>
       <tr><td>Net / per hour</td><td>${money(r.farm.net)} / $${r.farm.perHour.toFixed(1)}h</td></tr></table>
@@ -232,8 +233,8 @@ function render() {
   </header>
   ${strip()}
   <section class="grid4">${accounting()}${coefficients()}${derivation()}${audit()}</section>
-  <section class="boardwrap">${board()}${rail()}</section>
   ${detailSlug ? detail(R.rows.find((r) => r.slug === detailSlug) ?? top) : ''}
+  <section class="boardwrap">${board()}${rail()}</section>
   <footer class="foot"><span>Launchscope · implied value is this dashboard's claim, not a promise</span>
   <span>Source: ${esc(R.source)}</span></footer>`;
   $('#q').addEventListener('input', (e) => { query = e.target.value.toLowerCase(); render(); $('#q').focus();
@@ -266,7 +267,7 @@ function render() {
     document.getElementById('detail').scrollIntoView();
   }));
 }
-// Deep links for the printed screenshots: #detail=<slug>, #verdict=FARM, #watch=1
+// Deep links for the printed screenshots: #detail=<slug>, #verdict=WORK, #watch=1
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('detail')) detailSlug = hash.get('detail');
 if (hash.get('verdict')) verdictFilter = hash.get('verdict');
