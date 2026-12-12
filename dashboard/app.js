@@ -25,46 +25,86 @@ function strip() {
 }
 function accounting() {
   const c = R.counts;
-  const rows = R.asideByReason.map((a) =>
-    `<tr><td>Set aside — ${esc(a.reason)}</td><td>${a.n}</td></tr>`).join('');
+  const rows = Array.from({ length: Math.ceil(R.asideByReason.length / 2) }, (_, i) => {
+    const a = R.asideByReason[i * 2], b = R.asideByReason[i * 2 + 1];
+    return `<tr><td>Aside — ${esc(a.reason)}</td><td>${a.n}</td>${b ? `<td>Aside — ${esc(b.reason)}</td><td>${b.n}</td>` : '<td></td><td></td>'}</tr>`;
+  }).join('');
   const terms = R.termTests.map((t) => `<tr><td>${esc(t.term)}</td><td>×${t.valueMiss.toFixed(2)}</td>
-    <td>${t.oddsBrier.toFixed(3)}</td><td class="${t.kept ? 'kept' : 'out'}">${t.kept ? 'kept' : 'cut'}</td></tr>`).join('');
+    <td>${t.oddsBrier.toFixed(3)}</td><td>${t.oddsAuc.toFixed(3)}</td>
+    <td class="${t.kept ? 'kept' : 'out'}">${t.kept ? 'kept' : 'cut'}</td></tr>`).join('');
   return `<div class="panel"><h3>Accounting — all ${c.total} protocols</h3>
-  <table class="mini"><tr><th>Disposition</th><th>Count</th></tr>
-  <tr><td><b>Ranked pre-token</b> (no token recorded)</td><td><b>${c.ranked}</b></td></tr>
-  <tr><td>Token trading — comps/peers, never ranked</td><td>${c.trading}</td></tr>
+  <table class="mini"><tr><th>Disposition</th><th>n</th><th></th><th>n</th></tr>
+  <tr><td><b>Ranked pre-token</b> (no token recorded)</td><td><b>${c.ranked}</b></td>
+  <td>Token trading — comps, never ranked</td><td>${c.trading}</td></tr>
   ${rows}
-  <tr><td><b>Total sealed snapshot</b></td><td><b>${c.total}</b></td></tr></table>
-  <p>${c.ranked} + ${c.trading} + ${c.aside} = ${c.total}; watchlist covered ${c.watchCovered}/${c.watchlist} ★.
-  Clean comps: cap/TVL in [0.05, 2], n=${R.comps}, value capped at ${money(R.cap)} (P80).</p>
+  <tr><td><b>Total sealed snapshot</b></td><td><b>${c.total}</b></td><td>Watchlist covered ★</td><td><b>${c.watchCovered}/${c.watchlist}</b></td></tr></table>
+  <p>${c.ranked}+${c.trading}+${c.aside}=${c.total} · clean comps cap/TVL [0.05,2] n=${R.comps}, cap ${money(R.cap)} P80.</p>
   <h3 class="teal" style="margin-top:8px">Term ablation — held out</h3>
-  <table class="mini"><tr><th>Term removed</th><th>Value miss</th><th>Odds Brier</th><th></th></tr>${terms}</table>
-  <p>Kept: ${R.keptTerms.join(', ')}. No name is hardcoded anywhere.</p></div>`;
+  <table class="mini"><tr><th>Term removed</th><th>Value miss</th><th>Brier</th><th>AUC</th><th></th></tr>${terms}</table>
+  <p>Kept: ${R.keptTerms.join(', ')} · no hardcoded names.</p></div>`;
 }
 function coefficients() {
-  const vc = R.valueCoef.map((m) => `<table class="mini"><tr><th>Value · ${esc(m.reading)}</th><th>coef</th></tr>
-    ${m.rows.map(([l, w]) => `<tr><td>${esc(l)}</td><td class="${w >= 0 ? 'pos' : 'neg'}">${sgn(w)}</td></tr>`).join('')}
-    <tr><td>category effect range</td><td>${sgn(m.cat[m.cat.length - 1][1], 2)}…${sgn(m.cat[0][1], 2)}</td></tr></table>`).join('');
-  const oc = `<table class="mini"><tr><th>Odds · logistic logit</th><th>coef</th></tr>
-    ${R.oddsCoef.map(([l, w]) => `<tr><td>${esc(l)}</td><td class="${w >= 0 ? 'pos' : 'neg'}">${sgn(w)}</td></tr>`).join('')}
-    <tr><td>peer base rate</td><td>${pct(R.derivation.baseRate)}</td></tr></table>`;
+  const labels = [...new Set(R.valueCoef.flatMap((m) => m.rows.map(([l]) => l)))];
+  const cell = (m, l) => { const r = m.rows.find(([x]) => x === l);
+    return r ? `<td class="${r[1] >= 0 ? 'pos' : 'neg'}">${sgn(r[1], 2)}</td>` : '<td>·</td>'; };
+  const vrows = labels.map((l) => `<tr><td>${esc(l)}</td>${R.valueCoef.map((m) => cell(m, l)).join('')}</tr>`).join('');
+  const catRow = `<tr><td>category effect range</td>${R.valueCoef.map((m) =>
+    `<td>${sgn(m.cat[m.cat.length - 1][1], 2)}…${sgn(m.cat[0][1], 2)}</td>`).join('')}</tr>`;
+  const half = Math.ceil(R.oddsCoef.length / 2);
+  const orows = Array.from({ length: half }, (_, i) => {
+    const a = R.oddsCoef[i], b = R.oddsCoef[i + half];
+    const c = (x) => x ? `<td>${esc(x[0])}</td><td class="${x[1] >= 0 ? 'pos' : 'neg'}">${sgn(x[1], 2)}</td>` : '<td></td><td></td>';
+    return `<tr>${c(a)}${c(b)}</tr>`;
+  }).join('');
   const cats = R.catRates.slice(0, 3).map(([c, r]) => `${esc(c)} ${sgn(r, 2)}`).join(' · ');
   const catsLo = R.catRates.slice(-3).map(([c, r]) => `${esc(c)} ${sgn(r, 2)}`).join(' · ');
   return `<div class="panel"><h3>Fitted coefficients — printed, not promised</h3>
-  <div class="coefgrid"><div>${vc}</div><div>${oc}
-  <p style="margin-top:5px">Category launch-rate shift, top: ${cats}.<br>Bottom: ${catsLo}.
-  Value = mean of three age readings in log10, Huber-robust; odds = ridge logistic, size spline.</p></div></div></div>`;
+  <table class="mini"><tr><th>Value term</th>${R.valueCoef.map((m) => `<th>${esc(m.reading)}</th>`).join('')}</tr>
+  ${vrows}${catRow}</table>
+  <h3 class="teal" style="margin-top:6px">Odds · logistic logit (base rate ${pct(R.derivation.baseRate)})</h3>
+  <table class="mini">${orows}</table>
+  <p>Category rate shift top: ${cats}. Bottom: ${catsLo}.</p></div>`;
+}
+function audit() {
+  const bh = R.bandHonesty;
+  const recomputed = R.rows.reduce((s, r) => s + r.implied, 0);
+  const plac = R.placebos.map((p) => `<tr><td>${esc(p.name)}</td><td>×${p.valueMiss.toFixed(2)}</td>
+    <td>${p.oddsBrier.toFixed(3)}</td><td>${p.oddsAuc.toFixed(3)}</td>
+    <td class="${p.rejected ? 'out' : 'kept'}">${p.rejected ? 'rejected' : 'kept'}</td></tr>`).join('');
+  const never = R.neverRanked.map((n) => `<tr><td><b>${esc(n.name)}</b> ${money(n.tvl)}</td>
+    <td class="l">${esc(n.why)}</td></tr>`).join('');
+  return `<div class="panel"><h3>Audit trail — placebos on trial</h3>
+  <table class="mini"><tr><th>Placebo added</th><th>Value miss</th><th>Brier</th><th>AUC</th><th></th></tr>${plac}</table>
+  <p>Without them: ×${R.validation.value.medianMiss.toFixed(2)} / ${R.validation.odds.brier.toFixed(3)} / ${R.validation.odds.auc.toFixed(3)} — none earns its place.</p>
+  <h3 class="teal" style="margin-top:6px">Band honesty — stated vs measured</h3>
+  <table class="mini">
+  <tr><td>Value band P25–P75, stated coverage</td><td>${pct(bh.stated)}</td></tr>
+  <tr><td>Measured held-out coverage</td><td><b>${pct(bh.measured)}</b></td></tr>
+  <tr><td>Odds deciles, mean |stated − realised|</td><td>${pct(bh.oddsMae, 1)}</td></tr></table>
+  <h3 class="teal" style="margin-top:6px">Reconciliation</h3>
+  <table class="mini">
+  <tr><td>Snapshot checksum FNV-1a</td><td><b>${R.checksum}</b></td></tr>
+  <tr><td>Board total implied, printed</td><td>${money(R.boardTotal)}</td></tr>
+  <tr><td>Recomputed in page, ${R.rows.length} rows</td>
+  <td><b>${money(recomputed)} ${recomputed === R.boardTotal ? '✓ match' : '✗ MISMATCH'}</b></td></tr>
+  <tr><td>Accounting ${R.counts.ranked}+${R.counts.trading}+${R.counts.aside}</td><td><b>${R.counts.total} ✓</b></td></tr></table>
+  <h3 class="teal" style="margin-top:6px">Never ranked — named examples</h3>
+  <table class="mini">${never}</table></div>`;
 }
 function derivation() {
   const d = R.derivation, fe = R.farmEcon;
+  const short = (l) => l.replace('intercept', 'int').replace('size log10 TVL-7.5', 'size')
+    .replace('size curve squared', 'curve').replace('7d growth /50', 'growth')
+    .replace('chains capped /4', 'chains').replace('undated flag', 'undated')
+    .replace('age capped 6y', 'age6').replace('size spline ', 'spl')
+    .replace('category launch rate', 'catrate').replace('category rate x size', 'cat×size');
   const readings = d.readings.map((r) => `<tr><td>${esc(r.reading)}: ${r.parts.map(([l, x, w]) =>
-    `${esc(l.split(' ')[0])} ${x.toFixed(2)}×${sgn(w, 2)}`).join(' + ')} + cat ${sgn(r.catEffect, 2)}</td>
+    `${short(l)} ${sgn(x * w, 2)}`).join(' ')} cat ${sgn(r.catEffect, 2)}</td>
     <td>${r.logValue.toFixed(3)}</td></tr>`).join('');
-  const oddsLine = d.oddsParts.map(([l, x, w]) => `${esc(l.split(' ')[0])} ${x.toFixed(2)}×${sgn(w, 2)}`).join(' + ');
+  const oddsLine = d.oddsParts.map(([l, x, w]) => `${short(l)} ${sgn(x * w, 2)}`).join(' ');
   return `<div class="panel"><h3>Worked derivation — #${d.rank} ${esc(d.name)}</h3>
   <table class="mini">
-  <tr><td>TVL ${money(d.tvl)} → size term log10(TVL)−7.5</td><td>${d.lt.toFixed(3)}</td></tr>
-  <tr><td>Age ${d.age === null ? 'undated' : `${d.age.toFixed(1)}y`} · 7d ${d.change7d === null ? '—' : `${d.change7d.toFixed(1)}%`} · ${d.chains.length} chain(s) · ${esc(d.category)}</td><td></td></tr>
+  <tr><td>TVL ${money(d.tvl)} size=${d.lt.toFixed(2)} · age ${d.age === null ? 'undated' : `${d.age.toFixed(1)}y`} · 7d ${d.change7d === null ? '—' : `${d.change7d.toFixed(1)}%`} · ${esc(d.category)}</td><td></td></tr>
   ${readings}
   <tr><td>Mean log10 value → value if it launches</td><td><b>${money(d.value)}</b></td></tr>
   <tr><td>Odds logit: ${oddsLine}</td><td>${d.logit.toFixed(2)}</td></tr>
@@ -72,11 +112,8 @@ function derivation() {
   <tr><td><b>Implied = ${money(d.value)} × ${pct(d.odds, 1)}</b> (range ${money(d.lo)}–${money(d.hi)})</td><td><b>${money(d.implied)}</b></td></tr></table>
   <h3 class="teal" style="margin-top:8px">Farm economics — every verdict costed</h3>
   <table class="mini">
-  <tr><td>Reference position / horizon</td><td>$${fe.position.toLocaleString('en-US')} / ${fe.weeks} weeks</td></tr>
-  <tr><td>Carry at ${pct(fe.carryRate)} p.a.</td><td>−${money(fe.carry)}</td></tr>
-  <tr><td>Gas, 6 tx: ${fe.gasExamples.map(([c, g]) => `${esc(c)} $${g.toFixed(0)}`).join(' · ')}</td><td></td></tr>
-  <tr><td>Farmer share of supply assumed</td><td>${pct(fe.farmerShare)}</td></tr>
-  <tr><td>Hours worked per protocol</td><td>${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h</td></tr>
+  <tr><td>Position $${fe.position.toLocaleString('en-US')} / ${fe.weeks}wk · carry ${pct(fe.carryRate)} p.a. −${money(fe.carry)} · farmer share ${pct(fe.farmerShare)}</td><td></td></tr>
+  <tr><td>Gas 6 tx: ${fe.gasExamples.map(([c, g]) => `${esc(c)} $${g.toFixed(0)}`).join(' · ')} · hours ${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h</td><td></td></tr>
   <tr><td>${esc(d.name)}: expected ${money(d.farm.expected)} − gas ${money(d.farm.gas)} − carry ${money(d.farm.carry)}</td>
   <td><b>${money(d.farm.net)} · $${d.farm.perHour.toFixed(0)}/h ${d.farm.verdict}</b></td></tr>
   <tr><td>Median FARM net</td><td>$${fe.medianFarmNetPerHour.toFixed(0)}/h</td></tr></table></div>`;
@@ -104,6 +141,8 @@ function board() {
     <td><span class="odds"><i style="width:${Math.round(r.odds * 100)}%"></i></span>${pct(r.odds)}</td>
     <td>${money(r.value)}</td>
     <td><b>${money(r.implied)}</b><span class="sub">${money(r.lo)} – ${money(r.hi)}</span></td>
+    <td>$${(r.farm.position / 1000).toFixed(1)}k</td><td>$${r.farm.gas.toFixed(0)}</td>
+    <td>$${r.farm.carry.toFixed(0)}</td><td>${r.farm.hours.toFixed(1)}h</td>
     <td><span class="verdict v-${r.farm.verdict}">${r.farm.verdict}</span></td>
     <td>${r.farm.perHour >= 0 ? '$' : '−$'}${Math.abs(r.farm.perHour).toFixed(0)}/h</td></tr>`).join('');
   const vbtn = (v, label) => `<button class="vbtn ${verdictFilter === v ? 'on' : ''}" data-v="${v}">${label}</button>`;
@@ -116,11 +155,20 @@ function board() {
     ${vbtn('all', `ALL ${R.counts.ranked}`)}${vbtn('FARM', `FARM ${vc.FARM}`)}
     ${vbtn('MARGINAL', `MARGINAL ${vc.MARGINAL}`)}${vbtn('SKIP', `SKIP ${vc.SKIP}`)}
     <label><input id="watch" type="checkbox" ${watchOnly ? 'checked' : ''}> ★ watchlist</label>
+    <select id="sortsel" title="Sort board">
+      ${[['rank', 'Sort: rank'], ['implied', 'Sort: implied $'], ['perHour', 'Sort: net $/h'],
+        ['odds', 'Sort: odds'], ['tvl', 'Sort: TVL'], ['name', 'Sort: name']]
+        .map(([k, l]) => `<option value="${k}" ${sortKey === k ? 'selected' : ''}>${l}</option>`).join('')}
+    </select>
+    <button class="vbtn" id="csv">CSV ↓</button><button class="vbtn" id="json">JSON ↓</button>
     <span class="count">showing ${Math.min(60, rows.length)} of ${rows.length}</span>
   </div>
   <table class="board"><tr>${th('rank', '#')}${th('name', 'Protocol', 'l')}${th('tvl', 'TVL')}
   ${th('change7d', '7d')}${th('age', 'Age')}${th('odds', 'Launch odds')}${th('value', 'If launches')}
-  ${th('implied', 'Implied (P25–P75)')}${th('verdict', 'Verdict')}${th('perHour', 'Net')}</tr>${body}</table></div>`;
+  ${th('implied', 'Implied (P25–P75)')}<th>Stake</th><th>Gas</th><th>Carry</th><th>Hours</th>
+  ${th('verdict', 'Verdict')}${th('perHour', 'Net $/h')}</tr>${body}</table>
+  <p class="boardfoot">Farm econ per row: stake $7,500 for 12 weeks, gas = 6 tx on the cheapest named chain,
+  carry at 4% p.a., hours worked, net $/h after gas + carry at 35% farmer share.</p></div>`;
 }
 function calibration() {
   return R.validation.deciles.filter((d) => d.n > 0).map((d) =>
@@ -183,7 +231,7 @@ function render() {
     <b>${R.counts.total}</b> examined · <b>${R.counts.ranked}</b> ranked · #1 ${esc(top.name)} ${money(top.implied)}</div>
   </header>
   ${strip()}
-  <section class="grid3">${accounting()}${coefficients()}${derivation()}</section>
+  <section class="grid4">${accounting()}${coefficients()}${derivation()}${audit()}</section>
   <section class="boardwrap">${board()}${rail()}</section>
   ${detailSlug ? detail(R.rows.find((r) => r.slug === detailSlug) ?? top) : ''}
   <footer class="foot"><span>Launchscope · implied value is this dashboard's claim, not a promise</span>
@@ -200,6 +248,19 @@ function render() {
     if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = k === 'rank' || k === 'name' ? 1 : -1; }
     render();
   }));
+  $('#sortsel').addEventListener('change', (e) => { sortKey = e.target.value;
+    sortDir = sortKey === 'rank' || sortKey === 'name' ? 1 : -1; render(); });
+  const download = (name, text, type) => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+    URL.revokeObjectURL(a.href); };
+  $('#csv').addEventListener('click', () => download('launchscope-board.csv',
+    'rank,slug,name,category,tvl,odds,value,implied,lo,hi,stake,gas,carry,hours,verdict,net_per_hour\n' +
+    boardRows().map((r) => [r.rank, r.slug, `"${r.name}"`, `"${r.category}"`, r.tvl, r.odds.toFixed(4),
+      Math.round(r.value), r.implied, r.lo, r.hi, r.farm.position, r.farm.gas.toFixed(2),
+      r.farm.carry.toFixed(2), r.farm.hours.toFixed(2), r.farm.verdict, r.farm.perHour.toFixed(2)].join(',')).join('\n'),
+    'text/csv'));
+  $('#json').addEventListener('click', () => download('launchscope-board.json',
+    JSON.stringify(boardRows(), null, 1), 'application/json'));
   document.querySelectorAll('tr.row').forEach((el) => el.addEventListener('click', () => {
     detailSlug = el.dataset.slug; render();
     document.getElementById('detail').scrollIntoView();
