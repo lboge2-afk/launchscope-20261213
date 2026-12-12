@@ -92,3 +92,13 @@ justify-content:space-between;color:var(--mut);font-size:10.5px}
 .rail .mini{table-layout:fixed}
 .rail .mini td:first-child{overflow-wrap:break-word}
 .detail{margin:7px 0 0}
+
+/* round 5 grouping: clearer panel hierarchy, numbered derivation steps */
+.panel{padding:6px 10px}
+.panel h3{border-bottom:1px solid var(--line);padding-bottom:3px;margin-bottom:5px}
+.panel h3.teal{margin-top:9px}
+.grid4{gap:8px}
+.mini td,.mini th{padding:.6px 3px;line-height:1.24}
+.step{display:inline-block;width:13px;height:13px;line-height:13px;text-align:center;border-radius:50%;
+background:var(--amber);color:#191203;font-weight:800;font-size:9px;margin-right:5px;vertical-align:1px}
+.board td{padding:2px 3px}
