@@ -151,3 +151,205 @@ border-top:1px solid var(--line);padding-top:10px}
 .grid4 .panel p{font-size:10.5px}
 .boardscroll{max-height:218px}
 .rail{max-height:358px}
+
+/* round 7 fit-to-viewport: every panel whole in the 1440x900 frame */
+#page{padding:6px 12px 7px}
+.topbar{gap:12px;padding:0 2px 4px}
+.logo{font-size:21px;line-height:1}
+.tagline{font-size:11.5px}
+.topmeta{font-size:10.5px;line-height:1.25;white-space:nowrap}
+.strip{gap:6px;margin:5px 0}
+.metric{padding:4px 8px;border-radius:7px}
+.metric b{display:inline;font-size:17px;margin-right:6px}
+.metric span{font-size:8.5px}
+.metric small{font-size:9.5px;line-height:1.2;margin-top:1px}
+.econ{padding:6px 11px 7px;margin-bottom:6px;border-radius:8px}
+.econ-head{margin-bottom:3px}
+.econ-head h3{font-size:11.5px}
+.econ-head span{font-size:10.5px}
+.econ-grid{grid-template-columns:.85fr 1fr .9fr 2.35fr;gap:12px}
+.estat b{font-size:22px}
+.estat.hero b{font-size:27px}
+.estat span{font-size:8.5px;margin:1px 0}
+.estat small{font-size:10px;line-height:1.3}
+.estat .spread{font-size:11.5px;margin:1px 0 3px}
+.estat .spread b{font-size:13px}
+.exclusion{margin-top:5px;padding-top:4px;border-top:1px solid var(--line);
+font-size:10.5px;line-height:1.3;color:#d7e0ea}
+.exclusion b{color:var(--amber)}
+.boardwrap{grid-template-columns:minmax(0,1fr) 330px;gap:7px}
+.boardwrap>.panel{padding:6px 8px}
+.boardhead h3{font-size:12px}
+.boardhead span{font-size:10px}
+.controls{gap:4px;padding:3px 0}
+.controls input,.controls select{font-size:11px;padding:3px 6px}
+.controls input{width:178px}
+.vbtn{font-size:10px;padding:3.5px 8px}
+.controls label{font-size:11px}
+.controls .count{font-size:10.5px}
+.boardscroll{max-height:174px}
+.board th{font-size:8.5px;padding:2px}
+.board td{font-size:11px;line-height:1.2;padding:1.7px 2.5px}
+.board .name{font-size:11.5px}
+.board .sub{font-size:8.5px;margin-left:4px}
+.board td.net{font-size:11.5px}
+.board td.plan,.board td.target{font-weight:700;color:#d7e0ea}
+.verdict{font-size:9.5px;padding:1.5px 6px}
+.boardfoot{font-size:9.5px;line-height:1.3;padding-top:3px}
+.rail{max-height:none;overflow:visible}
+.rail h3{font-size:9.5px;margin-bottom:3px;padding-bottom:2px}
+.rail .big{font-size:15px;line-height:1.2}
+.rail .dek{font-size:10.5px;line-height:1.32;margin-bottom:3px}
+.rail .mini td,.rail .mini th{font-size:9.5px;padding:.7px 2px;line-height:1.2}
+.bar-row{font-size:9.5px;margin:1px 0;gap:5px}
+.bar-row .lab{width:76px}
+.bar{height:6px}
+.rail ol.steps{font-size:10px;line-height:1.3;margin-left:15px}
+.rail ol.steps li{margin:2px 0}
+.rail p{font-size:9.5px}
+.secthead{margin:6px 2px 5px;padding-top:5px}
+.secthead h3{font-size:11.5px}
+.secthead span{font-size:10px}
+.grid4{grid-template-columns:minmax(0,.98fr) minmax(0,1.08fr) minmax(0,1.06fr) minmax(0,1.12fr);gap:7px}
+.grid4 .panel{padding:6px 8px}
+.grid4 .panel h3{font-size:9.5px;padding-bottom:2px;margin-bottom:3px}
+.grid4 .panel h3.teal{margin-top:6px}
+.grid4 .mini td,.grid4 .mini th{font-size:9.5px;padding:.55px 2px;line-height:1.2}
+.grid4 .panel p{font-size:9.5px;line-height:1.3;margin-top:3px}
+.foot{margin-top:6px;padding-top:4px;font-size:9.5px}
+/* detail view fits too: expanded file replaces the rail, board preview shortens */
+.detail{padding:7px 10px;margin:0 0 6px}
+.detail h2{font-size:22px}
+.detail .dek{font-size:11.5px;line-height:1.3;margin:2px 0 5px}
+.dgrid{gap:7px}
+.dgrid .panel{padding:6px 8px}
+.dgrid .mini td,.dgrid .mini th{font-size:9.5px;padding:.8px 2px;line-height:1.22}
+.dgrid ol.steps{font-size:10.5px;line-height:1.32;margin-left:15px}
+.dgrid ol.steps li{margin:2.5px 0}
+body.detail-mode .boardwrap{grid-template-columns:minmax(0,1fr)}
+body.detail-mode .rail{display:none}
+body.detail-mode .boardscroll{max-height:116px}
+
+/* round 7b parallel evidence/rail sections */
+.boardwrap{grid-template-columns:minmax(0,1fr) 402px}
+.controls input{width:150px}
+.controls select{max-width:132px}
+#sortsel{max-width:104px}
+.rail-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:9px;align-items:start}
+.rail-grid h3{margin-top:5px}
+.rail .rail-plan{margin-top:6px}
+.grid4{grid-template-columns:minmax(0,.94fr) minmax(0,1.02fr) minmax(0,1fr) minmax(0,1.28fr)}
+.audit-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;align-items:start}
+.audit-grid section{min-width:0}
+.audit-grid h3{font-size:9px}
+.audit-grid .mini td,.audit-grid .mini th{font-size:9px}
+.econ-grid{grid-template-columns:.8fr .95fr .85fr 2.55fr}
+.estat small{line-height:1.25}
+
+/* round 7c mosaic: wider evidence panels, parallel subsections */
+.topbar{padding-bottom:3px}
+.econ{padding:5px 11px 6px}
+.econ-head{margin-bottom:2px}
+.estat b{font-size:20px}.estat.hero b{font-size:25px}
+.estat small{font-size:9.5px}
+.exclusion{margin-top:4px;padding-top:3px;font-size:10px}
+.boardhead{align-items:center}
+.boardhead span{white-space:nowrap}
+.controls{flex-wrap:nowrap}
+.controls input{width:132px}
+.controls select{max-width:116px}
+#sortsel{max-width:92px}
+.vbtn{padding:3px 7px}
+.boardfoot{line-height:1.25}
+.rail .dek{line-height:1.28}
+.bar-row{line-height:1.12;margin:.5px 0;font-size:9px}
+.bar-row .lab{width:68px}
+.rail .mini td,.rail .mini th{font-size:9px;line-height:1.15}
+.rail ol.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-left:14px;font-size:9.5px;line-height:1.28}
+.rail ol.steps li{margin:0}
+.grid4{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.audit-panel{grid-column:1/-1}
+.audit-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.split2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.split2 section{min-width:0}
+.coef-split{grid-template-columns:1.08fr .92fr}
+.grid4 .panel h3{margin-bottom:3px}
+.grid4 .mini td,.grid4 .mini th{line-height:1.16;padding:.45px 2px}
+.grid4 .panel p{line-height:1.25}
+body.detail-mode .boardscroll{max-height:98px}
+.detail h2{font-size:21px}
+.dgrid .panel h3{margin-bottom:3px}
+.dgrid ol.steps{font-size:10px;line-height:1.28}
+
+/* round 7d final fit */
+.topbar>div:first-child{display:flex;align-items:baseline;gap:11px;min-width:0}
+.topbar{padding-bottom:2px}
+.logo{font-size:20px}.tagline{white-space:nowrap}
+.strip{margin:4px 0}
+.metric{padding:3px 8px}
+.metric b{font-size:16px}
+.econ{margin-bottom:5px}
+.econ-head h3{font-size:11px}
+.estat b{font-size:19px}.estat.hero b{font-size:24px}
+.boardhead{line-height:1.15}
+.boardhead h3{font-size:11.5px}
+.controls{padding:2px 0}
+.controls input,.controls select{height:24px;padding:2px 6px}
+.vbtn{height:24px;padding:2px 7px}
+.boardfoot{font-size:9px}
+.rail h3{white-space:nowrap}
+.rail .dek{font-size:10px;line-height:1.25}
+.rail-grid{gap:8px}
+.rail-grid h3{margin-top:4px}
+.rail .mini td,.rail .mini th{font-size:8.5px;padding:.35px 1.5px;line-height:1.12}
+.bar-row{font-size:8.5px;line-height:1.08;margin:0}
+.bar-row .lab{width:62px}
+.rail .rail-plan{margin-top:5px}
+.rail ol.steps{gap:7px;font-size:9px;line-height:1.24}
+.secthead{margin:5px 2px 4px;padding-top:4px}
+.grid4 .panel{padding:5px 8px}
+.grid4 .panel h3{font-size:9px;line-height:1.15;margin-bottom:2px;padding-bottom:2px}
+.grid4 .mini td,.grid4 .mini th{font-size:9px;line-height:1.13;padding:.35px 2px}
+.grid4 .panel p{font-size:9px;line-height:1.22}
+.audit-grid{gap:8px}
+.detail{padding:6px 10px;margin-bottom:5px}
+.detail h2{font-size:20px;line-height:1.05}
+.detail .dek{font-size:11px;margin:1px 0 4px}
+.dgrid .panel{padding:5px 8px}
+.dgrid .panel h3{font-size:9.5px;line-height:1.15;margin-bottom:2px;padding-bottom:2px}
+.dgrid .panel h3.teal{margin-top:5px}
+.dgrid .mini td,.dgrid .mini th{font-size:9px;line-height:1.15;padding:.5px 2px}
+.dgrid ol.steps{font-size:9.5px;line-height:1.25}
+.dgrid ol.steps li{margin:2px 0}
+body.detail-mode .boardscroll{max-height:96px}
+.foot{margin-top:5px;padding-top:3px}
+
+/* round 7e no clipped columns or half rows */
+.controls input[type="search"]{width:132px}
+.controls input[type="checkbox"]{width:auto;height:auto;vertical-align:-2px}
+.controls label,.controls .count,.vbtn{white-space:nowrap}
+.board td{font-size:10.5px;padding:1.5px 2px}
+.board .name{font-size:11px}
+.board .sub{font-size:8px}
+.odds{width:18px;margin-right:3px}
+.boardscroll{max-height:161px}
+body.detail-mode .boardscroll{max-height:89px}
+body.detail-mode .secthead{margin-top:4px}
+body.detail-mode .grid4{gap:6px}
+.dgrid .mini td,.dgrid .mini th{padding:.35px 2px}
+.dgrid ol.steps{font-size:9.25px;line-height:1.22}
+
+/* round 7f balance board/rail and fit detail footer */
+#page{padding-bottom:4px}
+.boardwrap{align-items:stretch}
+.boardwrap>.panel:first-child{display:flex;flex-direction:column}
+.boardfoot{margin-top:auto}
+.board td{padding-top:2.2px;padding-bottom:2.2px}
+.boardscroll{max-height:177px}
+body.detail-mode .boardscroll{max-height:89px}
+.rail ol.steps{font-size:8.75px;line-height:1.2}
+.bar-row{font-size:8.25px}
+body.detail-mode .secthead{margin-top:3px;padding-top:3px}
+body.detail-mode .grid4 .mini td,body.detail-mode .grid4 .mini th{font-size:8.75px}
+body.detail-mode .grid4 .panel p{font-size:8.75px}
+.dgrid ol.steps{font-size:9px;line-height:1.18}
