@@ -508,3 +508,108 @@ body.shot-board .controls input[type="search"]{width:150px}
 body.shot-board .cover-audit{display:block;margin-top:9px;padding-top:7px;border-top:1px solid var(--line);
 font-size:11px;line-height:1.5;color:#d7e0ea}
 .cover-audit b{color:var(--teal)}
+
+/* round 8g frame polish (user): detail chips breathe, filtered frame fills its space.
+   Scoped to shot-detail / shot-filtered only — cover (shot-board) untouched.
+   Filtered growth is funded inside panels that had empty space, page height held. */
+/* frame 2: spread the tier/position chips across the full-width board, bigger targets */
+body.shot-detail .controls{gap:10px;padding:6px 0}
+body.shot-detail .controls input,body.shot-detail .controls select{font-size:12.5px;height:34px;padding:5px 11px}
+body.shot-detail .controls input[type="search"]{width:240px}
+body.shot-detail .controls select{max-width:none}
+body.shot-detail #csv{margin-left:auto}
+body.shot-detail .controls.chips{gap:12px;padding:7px 0 9px;flex-wrap:nowrap}
+body.shot-detail .chiplab{font-size:10.5px;margin-left:24px}
+body.shot-detail .chiplab:first-child{margin-left:0}
+body.shot-detail .controls.chips .vbtn{font-size:12px;height:34px;padding:6px 15px}
+body.shot-detail .controls.chips label{font-size:12.5px;margin-left:auto}
+body.shot-detail .boardscroll{max-height:224px}
+body.shot-detail .detail{padding:9px 14px;margin-bottom:6px}
+body.shot-detail .detail .dek{margin-bottom:6px}
+body.shot-detail .dgrid ol.steps li{margin:4px 0}
+/* frame 3: chips breathe; accounting/worked/audit spacing fills panel voids */
+body.shot-filtered .controls{gap:8px;padding:4px 0}
+body.shot-filtered .controls input,body.shot-filtered .controls select{font-size:11.5px;height:27px;padding:4px 9px}
+body.shot-filtered .controls input[type="search"]{width:164px}
+body.shot-filtered .controls.chips{gap:9px;padding:5px 0 5px;flex-wrap:nowrap}
+body.shot-filtered .chiplab{font-size:10px;margin-left:16px}
+body.shot-filtered .chiplab:first-child{margin-left:0}
+body.shot-filtered .controls.chips .vbtn{font-size:10.5px;height:27px;padding:4px 11px}
+body.shot-filtered .controls.chips label{font-size:11.5px;margin-left:auto}
+body.shot-filtered .board td{font-size:12.3px;padding:3px 3px}
+body.shot-filtered .boardscroll{max-height:193px}
+body.shot-filtered .boardfoot{padding-top:3px}
+body.shot-filtered .rail{padding:8px 12px}
+body.shot-filtered .rail .dek{font-size:11px;line-height:1.38}
+body.shot-filtered .rail .rail-plan{margin-top:8px}
+body.shot-filtered .rail ol.steps{font-size:10px;line-height:1.38;gap:11px}
+body.shot-filtered .secthead{margin:2px 2px 2px;padding-top:2px}
+body.shot-filtered .grid4{align-items:stretch;gap:7px}
+body.shot-filtered .grid4 .panel{padding:5px 11px}
+body.shot-filtered .acct td,body.shot-filtered .acct th{font-size:10.2px;line-height:1.36;padding:2px 3px}
+body.shot-filtered .acct tr:last-child td{white-space:nowrap}
+body.shot-filtered .grid4 .panel p{font-size:10.1px;line-height:1.42;margin-top:6px}
+body.shot-filtered .derivation-panel .mini td,body.shot-filtered .derivation-panel .mini th{font-size:10.1px;line-height:1.33;padding:1.6px 3px}
+body.shot-filtered .derivation-panel p{font-size:10.1px;line-height:1.45;margin-top:6px}
+body.shot-filtered .audit-grid section:nth-child(-n+3) .mini td,
+body.shot-filtered .audit-grid section:nth-child(-n+3) .mini th{font-size:10.2px;line-height:1.38;padding:2px 3px}
+body.shot-filtered .audit-panel p{font-size:10.2px;line-height:1.45}
+body.shot-filtered .foot{margin-top:2px}
+/* round 8g2 exact row boundaries, no half rows; sort select not squeezed */
+body.shot-detail .controls>*{flex:none}
+body.shot-detail #sortsel{width:158px;max-width:none}
+body.shot-detail .boardscroll{max-height:214px}
+body.shot-detail .detail{padding:11px 14px}
+body.shot-detail .detail .dek{margin-bottom:8px}
+body.shot-detail .dgrid ol.steps li{margin:5px 0}
+body.shot-detail .boardfoot{padding-top:6px}
+body.shot-filtered .rail .dek{line-height:1.32}
+body.shot-filtered .rail ol.steps{font-size:9.8px;line-height:1.32}
+body.shot-filtered .boardscroll{max-height:213px}
+body.shot-filtered .grid4>.panel{display:flex;flex-direction:column}
+body.shot-filtered .grid4 .panel>p{margin-top:auto;padding-top:6px}
+body.shot-filtered .audit-grid section{display:flex;flex-direction:column}
+body.shot-filtered .audit-grid section p{margin-top:auto;padding-top:6px}
+/* round 8g3 height trims to fit 900 frame */
+body.shot-detail .detail{padding:10px 14px}
+body.shot-detail .detail .dek{margin-bottom:7px}
+body.shot-detail .boardfoot{padding-top:4px}
+body.shot-filtered .controls.chips{padding:4px 0}
+body.shot-filtered .board td{padding:2.8px 3px}
+body.shot-filtered .boardscroll{max-height:210px}
+body.shot-filtered .grid4 .panel{padding:4px 11px}
+body.shot-filtered .acct td,body.shot-filtered .acct th{padding:1.7px 3px}
+body.shot-filtered .derivation-panel .mini td,body.shot-filtered .derivation-panel .mini th{padding:1.3px 3px;line-height:1.3}
+body.shot-filtered .foot{margin-top:1px}
+/* round 8g4 accounting panel: two tables clearly separated, columns aligned (user) */
+body.shot-filtered .accounting-panel .split2{grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:16px}
+body.shot-filtered .accounting-panel .split2 section:last-child{border-left:1px solid var(--line);padding-left:14px}
+body.shot-filtered .acct td:nth-child(3),body.shot-filtered .acct th:nth-child(3){text-align:left}
+body.shot-filtered .acct col.al{width:35%}
+body.shot-filtered .acct col.an{width:15%}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini td,
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th{white-space:nowrap}
+body.shot-filtered .accounting-panel .split2{grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr);gap:13px}
+body.shot-filtered .accounting-panel .split2 section:last-child{padding-left:11px}
+body.shot-filtered .accounting-panel .split2 section:last-child h3{font-size:9.5px}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini td,
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th{font-size:9.3px;padding:1.3px 2px}
+body.shot-filtered .accounting-panel .split2{grid-template-columns:minmax(0,.98fr) minmax(0,1.02fr)}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini{table-layout:fixed}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini td,
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th{font-size:9px;padding:1.3px 1.5px;overflow:hidden}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini td:first-child,
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th:first-child{white-space:normal;width:33%}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th:nth-child(2){width:14%}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th:nth-child(3){width:17%}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th:nth-child(4){width:14%}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th:nth-child(5){width:12%}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th:nth-child(6){width:10%}
+body.shot-filtered .grid4{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.98fr)}
+body.shot-filtered .acct th{font-size:8.5px;letter-spacing:.04em;white-space:nowrap}
+body.shot-filtered .accounting-panel .split2 section:last-child .mini th{font-size:8.5px;letter-spacing:.03em}
+body.shot-filtered .grid4{grid-template-columns:minmax(0,1.22fr) minmax(0,1.02fr) minmax(0,1fr)}
+body.shot-filtered .coef-panel .mini td,body.shot-filtered .coef-panel .mini th{font-size:9.2px;line-height:1.22;padding:.9px 2px}
+body.shot-filtered .coef-panel p{font-size:9.8px;line-height:1.35}
+body.shot-filtered .derivation-panel .mini td,body.shot-filtered .derivation-panel .mini th{font-size:9.8px;line-height:1.28;padding:1.1px 3px}
+body.shot-filtered .derivation-panel p{font-size:9.8px;line-height:1.4}
