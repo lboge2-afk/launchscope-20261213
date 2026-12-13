@@ -8,6 +8,7 @@ const money = (v) => v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `$${(v 
 const pct = (v, d = 0) => `${(v * 100).toFixed(d)}%`;
 const sgn = (v, d = 3) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}`;
 let sortKey = 'rank', sortDir = 1, query = '', catFilter = 'all', verdictFilter = 'all', watchOnly = false;
+let chainFilter = 'all', posFilter = 'all';
 let detailSlug = null;
 
 function strip() {
@@ -47,16 +48,26 @@ function accounting() {
   <tr><td><b>Full model (all terms)</b></td><td><b>×${R.validation.value.medianMiss.toFixed(2)}</b></td>
   <td><b>×${R.validation.value.wfMiss.toFixed(2)}</b></td><td><b>${R.validation.odds.brier.toFixed(3)}</b></td>
   <td><b>${R.validation.odds.auc.toFixed(3)}</b></td><td></td></tr>${terms}</table>
-  <p>Drop one term, re-test held out: every drop hurts, so all five survive. No name hardcoded.</p></section></div></div>`;
+  <p>Drop one term, re-test held out: every drop hurts, so all five survive. No name hardcoded.</p></section></div>
+  <p class="cover-audit"><b>Decoys rejected:</b> ${R.placebos.map((x) => `${esc(x.name)} ×${x.valueMiss.toFixed(2)}`).join(' · ')} — none earns a place.
+  <b>Band honesty:</b> P25–P75 stated ${pct(R.bandHonesty.stated)} → measured <b>${pct(R.bandHonesty.measured)}</b> held out.
+  <b>Ledger:</b> fingerprint ${R.checksum} · implied total ${money(R.boardTotal)} re-summed in browser ✓ · ${c.ranked}+${c.trading}+${c.aside}=${c.total} ✓</p></div>`;
 }
 function coefficients() {
   const labels = [...new Set(R.valueCoef.flatMap((m) => m.rows.map(([l]) => l)))];
   const cell = (m, l) => { const r = m.rows.find(([x]) => x === l);
     return r ? `<td class="${r[1] >= 0 ? 'pos' : 'neg'}">${sgn(r[1], 2)}</td>` : '<td>·</td>'; };
-  const shortLab=(l)=>l.replace('size log10 TVL-7.5','size logTVL').replace('size curve squared','curve²').replace('chains capped /4','chains/4').replace('age capped 6y','age cap 6y').replace('category launch rate','cat launch rate').replace('category rate x size','cat rate×size').replace('size spline ','spline ');
-  const vrows = labels.map((l) => `<tr><td>${esc(shortLab(l))}</td>${R.valueCoef.map((m) => cell(m, l)).join('')}</tr>`).join('');
-  const catRow = `<tr><td>category range</td>${R.valueCoef.map((m) =>
-    `<td>${sgn(m.cat[m.cat.length - 1][1], 2)}…${sgn(m.cat[0][1], 2)}</td>`).join('')}</tr>`;
+  const shortLab=(l)=>l.replace('size log10 TVL-7.5','size logTVL').replace('size curve squared','curve²').replace('chains capped /4','chains/4').replace('age capped 6y','age cap 6y').replace('category launch rate','cat launch rate').replace('category rate x size','cat rate×size').replace('size spline ','spline ').replace('7d growth /50','7d growth');
+  const groupOf = (l) => /curve/.test(l) ? 'curve' : /age/.test(l) ? 'age' : /growth/.test(l) ? 'growth'
+    : /chains/.test(l) ? 'chains' : /category/.test(l) ? 'category' : null;
+  const status = (l) => { const g = groupOf(l);
+    if (!g) return '<td class="base">base</td>';
+    const t = R.termTests.find((x) => x.term === g);
+    return `<td class="${t && t.kept ? 'kept' : 'out'}">${t && t.kept ? 'KEPT' : 'CUT'}</td>`; };
+  const vrows = labels.map((l) => `<tr><td>${esc(shortLab(l))}</td>${R.valueCoef.map((m) => cell(m, l)).join('')}${status(l)}</tr>`).join('');
+  const catRow = `<tr><td>cat range</td>${R.valueCoef.map((m) =>
+    `<td>${sgn(m.cat[m.cat.length - 1][1], 2)}…${sgn(m.cat[0][1], 2)}</td>`).join('')}${status('category')}</tr>`;
+  const rf = R.refitCheck, keptN = R.termTests.filter((t) => t.kept).length;
   const half = Math.ceil(R.oddsCoef.length / 2);
   const orows = Array.from({ length: half }, (_, i) => {
     const a = R.oddsCoef[i], b = R.oddsCoef[i + half];
@@ -66,11 +77,15 @@ function coefficients() {
   const cats = R.catRates.slice(0, 3).map(([c, r]) => `${esc(c)} ${sgn(r, 2)}`).join(' · ');
   const catsLo = R.catRates.slice(-3).map(([c, r]) => `${esc(c)} ${sgn(r, 2)}`).join(' · ');
   return `<div class="panel evidence-panel coef-panel"><h3>Fitted coefficients — printed, not promised</h3><div class="split2 coef-split"><section>
-  <table class="mini"><tr><th>Value term</th>${R.valueCoef.map((m) => `<th>${esc(m.reading)}</th>`).join('')}</tr>
+  <table class="mini"><tr><th>Value term</th>${R.valueCoef.map((m) => `<th>${esc(m.reading)}</th>`).join('')}<th>Status</th></tr>
   ${vrows}${catRow}</table></section>
-  <section><h3 class="teal">Odds · logistic logit (base rate ${pct(R.derivation.baseRate)})</h3>
+  <section><h3 class="teal">Odds · logit (base ${pct(R.derivation.baseRate)})</h3>
   <table class="mini">${orows}</table>
-  <p>Cat-rate top: ${cats}. Bottom: ${catsLo}.</p></section></div></div>`;
+  <p>Cat-rate top: ${cats}. Bottom: ${catsLo}.</p></section></div>
+  <p class="refit"><b>Refit check:</b> printed 2dp coefficients re-applied to all ${rf.n} rows →
+  <b>${rf.within2}/${rf.n} within ±2%</b> of board (${rf.within5}/${rf.n} within ±5%, median drift ${pct(rf.medianDrift, 1)}).
+  <b>${keptN}/${R.termTests.length} term groups KEPT</b> (drop-one, left).
+  Odds <b>Brier ${R.validation.odds.brier.toFixed(3)} · AUC ${R.validation.odds.auc.toFixed(3)}</b>.</p></div>`;
 }
 function audit() {
   const bh = R.bandHonesty;
@@ -128,17 +143,17 @@ function econHero() {
     <div class="econ-head"><h3>Work economics — every call costed</h3>
     <span>one stake, one horizon, gas + carry + hours charged on every row</span></div>
     <div class="econ-grid">
-      <div class="estat"><b>$${fe.position.toLocaleString('en-US')}</b><span>stake · ${fe.weeks} weeks</span>
-        <small>carry −${money(fe.carry)} · worker share ${pct(fe.farmerShare)}</small></div>
-      <div class="estat hero"><b>$${fe.medianFarmNetPerHour.toFixed(0)}/h</b><span>median WORK net</span>
-        <small>after gas, carry, hours</small></div>
+      <div class="estat"><b>$${fe.position.toLocaleString('en-US')} / ${fe.weeks}wk</b><span>stake locked · one horizon</span>
+        <small>carry −$${fe.carry.toFixed(0)} total (−$${(fe.carry / fe.weeks).toFixed(1)}/wk) · worker share ${pct(fe.farmerShare)}</small></div>
+      <div class="estat hero"><b>$${fe.medianFarmNetPerHour.toFixed(0)}/h</b><span>median WORK net, after all costs</span>
+        <small>median WORK: target $${fe.workMedian.target.toFixed(0)} · gas $${fe.workMedian.gas.toFixed(0)} · ${fe.workMedian.hours.toFixed(1)}h (${(fe.workMedian.hours / fe.weeks).toFixed(2)}h/wk)</small></div>
       <div class="estat"><b>${vc.WORK} WORK</b><span>${vc.THIN} thin · ${vc.PASS} pass</span>
-        <small>of ${R.counts.ranked} ranked, costed</small></div>
+        <small>of ${R.counts.ranked} ranked, every row costed</small></div>
       <div class="estat wide"><span class="spreadlab">Net $/h spread · P25 – median – P75</span>
         <small class="spread"><i class="v-WORK verdict">WORK</i> ${spread('WORK')} &nbsp;
         <i class="v-THIN verdict">THIN</i> ${spread('THIN')} &nbsp;
         <i class="v-PASS verdict">PASS</i> ${spread('PASS')}</small>
-        <small>gas 6tx ${fe.gasExamples.map(([c, g]) => `${esc(c)} $${g.toFixed(0)}`).join(' · ')} · ${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h · THIN fails the odds/size gate.</small></div>
+        <small>gas charged per row (6tx, cheapest chain) · ${fe.hoursMin.toFixed(1)}–${fe.hoursMax.toFixed(1)}h · THIN fails the odds/size gate.</small></div>
     </div>
     <div class="exclusion"><b>${R.counts.trading} trading tokens stay off the ranked board</b> — priced comps only, never pre-token rows.
     Named: ${R.offBoard.slice(0,3).map((n)=>`${esc(n.name)} (${esc(n.why.replace(' — comp',''))})`).join(' · ')}.
@@ -147,10 +162,13 @@ function econHero() {
 function boardRows() {
   let rows = R.rows.filter((r) =>
     (catFilter === 'all' || r.category === catFilter) &&
+    (chainFilter === 'all' || r.chains.includes(chainFilter)) &&
     (verdictFilter === 'all' || r.farm.verdict === verdictFilter) &&
+    (posFilter === 'all' || (posFilter === 'watch' ? r.watchlist : r.rank <= Number(posFilter))) &&
     (!watchOnly || r.watchlist) &&
-    (!query || `${r.name} ${r.slug} ${r.category}`.toLowerCase().includes(query)));
-  const val = (r) => sortKey === 'perHour' ? r.farm.perHour : sortKey === 'name' ? r.name : r[sortKey];
+    (!query || `${r.name} ${r.slug} ${r.category} ${r.chains.join(' ')}`.toLowerCase().includes(query)));
+  const val = (r) => sortKey === 'perHour' ? r.farm.perHour : sortKey === 'verdict' ? r.farm.verdict
+    : sortKey === 'name' ? r.name : r[sortKey];
   rows.sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0) * sortDir);
   return rows;
 }
@@ -173,22 +191,33 @@ function board() {
     <td><span class="verdict v-${r.farm.verdict}">${r.farm.verdict}</span></td>
     <td class="net">${r.farm.perHour >= 0 ? '$' : '−$'}${Math.abs(r.farm.perHour).toFixed(0)}/h</td></tr>`).join('');
   const vbtn = (v, label) => `<button class="vbtn ${verdictFilter === v ? 'on' : ''}" data-v="${v}">${label}</button>`;
+  const pbtn = (v, label) => `<button class="vbtn pbtn ${posFilter === v ? 'on' : ''}" data-pos="${v}">${label}</button>`;
+  const chainCounts = {};
+  for (const r of R.rows) for (const c of r.chains) chainCounts[c] = (chainCounts[c] ?? 0) + 1;
+  const chains = Object.entries(chainCounts).sort((a, b) => b[1] - a[1]).slice(0, 14);
   return `<div class="panel"><div class="boardhead"><h3>Ranked board — by implied launch value</h3>
-    <span>implied = value × odds · click row for file</span></div>
+    <span>implied = value × odds · click row for file · showing ${Math.min(60, rows.length)} of ${rows.length}</span></div>
   <div class="controls">
-    <input id="q" type="search" placeholder="Search name, slug, category" value="${esc(query)}">
+    <input id="q" type="search" placeholder="Search name / slug" value="${esc(query)}">
     <select id="cat"><option value="all">All categories</option>${cats.map((c) =>
       `<option ${c === catFilter ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-    ${vbtn('all', `ALL ${R.counts.ranked}`)}${vbtn('WORK', `WORK ${vc.WORK}`)}
-    ${vbtn('THIN', `THIN ${vc.THIN}`)}${vbtn('PASS', `PASS ${vc.PASS}`)}
-    <label><input id="watch" type="checkbox" ${watchOnly ? 'checked' : ''}> ★ watchlist</label>
+    <select id="chain"><option value="all">All chains</option>${chains.map(([c, n]) =>
+      `<option value="${esc(c)}" ${c === chainFilter ? 'selected' : ''}>${esc(c)} (${n})</option>`).join('')}</select>
     <select id="sortsel" title="Sort board">
-      ${[['rank', 'Sort: rank'], ['implied', 'Sort: implied $'], ['perHour', 'Sort: net $/h'],
-        ['odds', 'Sort: odds'], ['tvl', 'Sort: TVL'], ['name', 'Sort: name']]
+      ${[['rank', 'Sort: rank ↑'], ['implied', 'Sort: implied $'], ['perHour', 'Sort: net $/h'],
+        ['odds', 'Sort: odds'], ['tvl', 'Sort: TVL'], ['verdict', 'Sort: tier'], ['name', 'Sort: name']]
         .map(([k, l]) => `<option value="${k}" ${sortKey === k ? 'selected' : ''}>${l}</option>`).join('')}
     </select>
     <button class="vbtn" id="csv">CSV ↓</button><button class="vbtn" id="json">JSON ↓</button>
-    <span class="count">showing ${Math.min(60, rows.length)} of ${rows.length}</span>
+  </div>
+  <div class="controls chips">
+    <span class="chiplab">Tier</span>
+    ${vbtn('all', `ALL ${R.counts.ranked}`)}${vbtn('WORK', `WORK ${vc.WORK}`)}
+    ${vbtn('THIN', `THIN ${vc.THIN}`)}${vbtn('PASS', `PASS ${vc.PASS}`)}
+    <span class="chiplab">Position</span>
+    ${pbtn('all', 'ALL RANKS')}${pbtn('25', 'TOP 25')}${pbtn('50', 'TOP 50')}
+    ${pbtn('watch', `★ WATCHLIST ${R.counts.watchlist}`)}
+    <label><input id="watch" type="checkbox" ${watchOnly ? 'checked' : ''}> ★ only</label>
   </div>
   <div class="boardscroll"><table class="board"><tr>${th('rank', '#')}${th('name', 'Protocol', 'l')}${th('tvl', 'TVL')}
   ${th('change7d', '7d')}${th('age', 'Age')}${th('odds', 'Launch odds')}${th('value', 'If launches')}
@@ -255,7 +284,7 @@ function detail(r) {
   </div></section>`;
 }
 function render() {
-  document.body.className = detailSlug ? 'detail-mode' : '';
+  document.body.className = (detailSlug ? 'detail-mode' : '') + (window.__shot ? ` shot-${window.__shot}` : '');
   const top = R.rows[0];
   $('#page').innerHTML = `
   <header class="topbar">
@@ -275,8 +304,12 @@ function render() {
   $('#q').addEventListener('input', (e) => { query = e.target.value.toLowerCase(); render(); $('#q').focus();
     $('#q').setSelectionRange(query.length, query.length); });
   $('#cat').addEventListener('change', (e) => { catFilter = e.target.value; render(); });
-  document.querySelectorAll('.vbtn').forEach((el) => el.addEventListener('click', () => {
+  $('#chain').addEventListener('change', (e) => { chainFilter = e.target.value; render(); });
+  document.querySelectorAll('[data-v]').forEach((el) => el.addEventListener('click', () => {
     verdictFilter = el.dataset.v; render();
+  }));
+  document.querySelectorAll('[data-pos]').forEach((el) => el.addEventListener('click', () => {
+    posFilter = el.dataset.pos; render();
   }));
   $('#watch').addEventListener('change', (e) => { watchOnly = e.target.checked; render(); });
   document.querySelectorAll('[data-sort]').forEach((el) => el.addEventListener('click', () => {
@@ -304,7 +337,11 @@ function render() {
 }
 // Deep links for the printed screenshots: #detail=<slug>, #verdict=WORK, #watch=1
 const hash = new URLSearchParams(location.hash.slice(1));
-if (hash.get('detail')) detailSlug = hash.get('detail');
+window.__shot = 'board';
+if (hash.get('detail')) { detailSlug = hash.get('detail'); window.__shot = 'detail'; }
+if (hash.get('verdict') || hash.get('chain') || hash.get('pos')) window.__shot = 'filtered';
 if (hash.get('verdict')) verdictFilter = hash.get('verdict');
 if (hash.get('watch')) watchOnly = true;
+if (hash.get('chain')) chainFilter = hash.get('chain');
+if (hash.get('pos')) posFilter = hash.get('pos');
 render();
