@@ -353,3 +353,158 @@ body.detail-mode .secthead{margin-top:3px;padding-top:3px}
 body.detail-mode .grid4 .mini td,body.detail-mode .grid4 .mini th{font-size:8.75px}
 body.detail-mode .grid4 .panel p{font-size:8.75px}
 .dgrid ol.steps{font-size:9px;line-height:1.18}
+
+/* round 8: visible filter chips, coefficient status + refit strip, explicit farm hero */
+.controls.chips{padding-top:1px;gap:5px}
+.chiplab{font-size:9px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--mut)}
+.vbtn.pbtn.on{background:var(--amber);border-color:var(--amber);color:#191203}
+.mini td.base{color:var(--mut)}
+.grid4 .panel p.refit{margin-top:5px;padding-top:4px;border-top:1px solid var(--line);
+font-size:9.5px;line-height:1.35;color:#d7e0ea}
+.refit b{color:var(--teal)}
+.boardscroll{max-height:163px}
+body.detail-mode .boardscroll{max-height:76px}
+.board td{padding-top:1.9px;padding-bottom:1.9px}
+.secthead{margin:4px 2px 4px;padding-top:4px}
+.foot{margin-top:4px}
+
+/* round 8b fit: reclaim the chips row + refit strip height */
+.controls input,.controls select,.vbtn{height:22px}
+.board td{padding-top:1.55px;padding-bottom:1.55px}
+.boardscroll{max-height:166px}
+body.detail-mode .boardscroll{max-height:58px}
+.econ{padding:4px 11px 5px}
+.exclusion{margin-top:3px;padding-top:3px}
+.grid4 .mini td,.grid4 .mini th{line-height:1.08;padding:.25px 2px}
+.grid4 .panel{padding:4px 8px}
+.grid4 .panel h3{margin-bottom:2px}
+.audit-grid{gap:6px}
+.rail ol.steps{line-height:1.16}
+.detail{padding:5px 10px}
+.dgrid ol.steps{line-height:1.14}
+.dgrid .mini td,.dgrid .mini th{padding:.3px 2px}
+.strip{margin:3px 0}
+.metric{padding:2px 8px}
+
+/* round 8c neatness pass: contrast, zebra rows, tidier tables — same content */
+:root{--mut:#a9b7c8;--line:#334052}
+.board tr.row:nth-child(even){background:rgba(255,255,255,.022)}
+.board th{background:#1a222e}
+.grid4 .mini td{color:#dbe4ef}
+.grid4 .mini th{white-space:nowrap}
+.controls input,.controls select{border-color:#3a4759}
+.panel{border-color:#2e3a4b}
+.rail .dek,.estat small{color:#ccd6e2}
+.secthead{margin:6px 2px 5px}
+.grid4{gap:8px}
+.econ{margin-bottom:7px}
+.boardwrap{gap:8px}
+
+/* round 8d anchor principle: same header + metric strip on every shot, body swaps per view */
+body.shot-filtered .econ{display:none}
+body.shot-filtered .boardscroll{max-height:248px}
+body.shot-detail .grid4,body.shot-detail .secthead{display:none}
+body.shot-detail .boardscroll{max-height:166px}
+body.shot-detail .detail{padding:10px 14px;margin-bottom:8px}
+body.shot-detail .detail h2{font-size:27px}
+body.shot-detail .detail .dek{font-size:13px;margin:3px 0 8px}
+body.shot-detail .dgrid{gap:10px}
+body.shot-detail .dgrid .panel{padding:9px 12px}
+body.shot-detail .dgrid .panel h3{font-size:11px;margin-bottom:5px;padding-bottom:4px}
+body.shot-detail .dgrid .mini td,body.shot-detail .dgrid .mini th{font-size:11px;line-height:1.35;padding:1.6px 3px}
+body.shot-detail .dgrid ol.steps{font-size:11.5px;line-height:1.45;margin-left:18px}
+body.shot-detail .dgrid ol.steps li{margin:5px 0}
+body.shot-detail .bar-row{font-size:10.5px;margin:2.5px 0}
+body.shot-detail .bar-row .lab{width:88px}
+body.shot-detail .bar{height:9px}
+body.shot-detail .boardscroll{max-height:238px}
+body.shot-filtered .boardscroll{max-height:284px}
+body.shot-detail .boardscroll{max-height:251px}
+body.shot-filtered .boardscroll{max-height:287px}
+.grid4 .mini th{white-space:normal}
+.coef-split .mini{table-layout:fixed}
+.coef-split .mini td,.coef-split .mini th{overflow:hidden;text-overflow:ellipsis}
+.coef-split .mini{table-layout:auto}
+.coef-split .mini td,.coef-split .mini th{overflow:visible;text-overflow:clip}
+
+/* round 8e readability: fewer, bigger panels on cover; detail/audit bodies carry the rest */
+body.shot-board .derivation-panel,body.shot-board .audit-panel{display:none}
+body.shot-board .grid4{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+body.shot-board .grid4 .panel{padding:10px 14px}
+body.shot-board .grid4 .panel h3{font-size:11.5px;margin-bottom:6px;padding-bottom:4px}
+body.shot-board .grid4 .mini td,body.shot-board .grid4 .mini th{font-size:11px;line-height:1.38;padding:2.2px 4px}
+body.shot-board .grid4 .panel p{font-size:11px;line-height:1.45;margin-top:6px}
+body.shot-board .grid4 .panel p.refit{font-size:11.5px;line-height:1.5;padding-top:7px;margin-top:8px}
+body.shot-board .board td{font-size:12.5px;padding:3px 3px}
+body.shot-board .board .name{font-size:13px}
+body.shot-board .board .sub{font-size:9.5px}
+body.shot-board .board th{font-size:9.5px;padding:3px}
+body.shot-board .boardscroll{max-height:212px}
+body.shot-board .controls input,body.shot-board .controls select{font-size:12px;height:27px;padding:3px 8px}
+body.shot-board .vbtn{font-size:11px;height:27px;padding:3px 10px}
+body.shot-board .chiplab{font-size:10px}
+body.shot-board .boardhead h3{font-size:13.5px}
+body.shot-board .boardfoot{font-size:10.5px;padding-top:5px}
+body.shot-board .rail .big{font-size:17px}
+body.shot-board .rail .dek{font-size:11.5px;line-height:1.4}
+body.shot-board .rail .mini td,body.shot-board .rail .mini th{font-size:10.5px;line-height:1.3;padding:1.4px 2px}
+body.shot-board .bar-row{font-size:10px;margin:2px 0}
+body.shot-board .bar-row .lab{width:80px}
+body.shot-board .rail ol.steps{font-size:10.5px;line-height:1.4;gap:9px}
+body.shot-board .econ{padding:9px 14px 10px}
+body.shot-board .estat b{font-size:25px}
+body.shot-board .estat.hero b{font-size:31px}
+body.shot-board .estat span{font-size:9.5px}
+body.shot-board .estat small{font-size:11px;line-height:1.4}
+body.shot-board .estat .spread{font-size:13px}
+body.shot-board .exclusion{font-size:11.5px;line-height:1.4;margin-top:7px;padding-top:6px}
+body.shot-board .metric b{font-size:19px}
+body.shot-board .metric span{font-size:9.5px}
+body.shot-board .metric small{font-size:10.5px}
+body.shot-board .secthead h3{font-size:13px}
+body.shot-board .secthead span{font-size:11px}
+body.shot-filtered .grid4 .mini td,body.shot-filtered .grid4 .mini th{font-size:10px;line-height:1.28;padding:1.2px 3px}
+body.shot-filtered .grid4 .panel p{font-size:10px;line-height:1.35}
+body.shot-filtered .board td{font-size:12px;padding:2.6px 3px}
+body.shot-filtered .boardscroll{max-height:232px}
+
+/* round 8f cut content, not font: calibration lives in detail shot */
+body.shot-board .rail-grid section:last-child,body.shot-filtered .rail-grid section:last-child{display:none}
+body.shot-board .rail-grid,body.shot-filtered .rail-grid{grid-template-columns:1fr}
+body.shot-board .boardscroll{max-height:202px}
+body.shot-board .econ{padding:7px 14px 8px}
+body.shot-board .econ-grid{grid-template-columns:.8fr 1.15fr .8fr 2.6fr}
+body.shot-board .estat small{font-size:10.5px}
+body.shot-board .grid4 .mini td,body.shot-board .grid4 .mini th{font-size:10.5px;line-height:1.32;padding:1.7px 4px}
+body.shot-board .rail ol.steps{font-size:10px;line-height:1.35}
+body.shot-filtered .boardscroll{max-height:203px}
+body.shot-filtered .grid4 .mini td,body.shot-filtered .grid4 .mini th{font-size:9.5px;line-height:1.24;padding:1px 3px}
+body.shot-filtered .rail ol.steps{font-size:9.5px;line-height:1.3}
+body.shot-board .rail-grid{display:none}
+body.shot-board .coef-panel .split2 section:last-child p{display:none}
+body.shot-board .rail .dek{font-size:12px;line-height:1.5}
+body.shot-board .rail ol.steps{font-size:11px;line-height:1.45;grid-template-columns:1fr;gap:6px;margin-left:18px}
+body.shot-board .rail .rail-plan{margin-top:10px;font-size:11px}
+body.shot-board .rail{padding:12px 14px}
+body.shot-board .secthead{display:none}
+body.shot-board .boardfoot{display:none}
+body.shot-board .grid4{margin-top:8px}
+body.shot-board .strip{margin:3px 0}
+body.shot-board .econ{margin-bottom:6px}
+body.shot-board .foot{margin-top:5px}
+body.shot-board .boardwrap{grid-template-columns:minmax(0,1fr) 348px}
+body.shot-board .board td{font-size:12px;padding:2.8px 2px}
+body.shot-board .board .name{font-size:12.5px}
+body.shot-board .odds{width:14px}
+body.shot-board .grid4 .panel{padding:8px 12px}
+body.shot-board .econ{padding:6px 14px 7px}
+body.shot-board .rail ol.steps{font-size:10.5px;line-height:1.4;gap:5px}
+body.shot-board .rail .dek{font-size:11px;line-height:1.42}
+body.shot-board .boardscroll{max-height:197px}
+body.shot-board .board th:nth-child(4),body.shot-board .board td:nth-child(4),
+body.shot-board .board th:nth-child(9),body.shot-board .board td:nth-child(9){display:none}
+body.shot-board .controls input[type="search"]{width:150px}
+.cover-audit{display:none}
+body.shot-board .cover-audit{display:block;margin-top:9px;padding-top:7px;border-top:1px solid var(--line);
+font-size:11px;line-height:1.5;color:#d7e0ea}
+.cover-audit b{color:var(--teal)}
