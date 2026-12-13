@@ -355,6 +355,10 @@ export function buildRadar(snap: Snapshot) {
     gasExamples: ['Ethereum', 'Base', 'Arbitrum', 'Solana'].map((c) => [c, (CHAIN_GAS[c] ?? 3) * 6] as [string, number]),
     hoursMin: Math.min(...rows.map((r) => r.farm.hours)), hoursMax: Math.max(...rows.map((r) => r.farm.hours)),
     medianFarmNetPerHour: farmRows.length ? median(farmRows.map((r) => r.farm.perHour)) : 0,
+    workMedian: { gas: median(farmRows.map((r) => r.farm.gas)),
+      hours: median(farmRows.map((r) => r.farm.hours)),
+      target: median(farmRows.map((r) => r.farm.expected)),
+      net: median(farmRows.map((r) => r.farm.net)) },
     verdictCounts,
     distribution: Object.fromEntries(['WORK', 'THIN', 'PASS'].map((v) => {
       const a = rows.filter((r) => r.farm.verdict === v).map((r) => r.farm.perHour);
@@ -390,8 +394,23 @@ export function buildRadar(snap: Snapshot) {
       return { name: top.p.name, tvl: top.p.tvl_usd, why: reason };
     }),
   ];
+  // refit check, honestly counted: coefficients rounded to the printed 2dp (category
+  // effects exact), re-applied to every ranked row, drift vs the board's implied value.
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const vFitR: ValueFit = { cap, terms: kept,
+    members: vFit.members.map((m) => ({ w: m.w.map(r2), cat: m.cat })) };
+  const oFitR: OddsFit = { w: oFit.w.map(r2), rates: oFit.rates, base: oFit.base, terms: kept };
+  const impliedBySlug = new Map(rows.map((r) => [r.slug, r.implied]));
+  const drifts = ranked.map((p) => {
+    const repro = Math.max(1000, Math.round(predictValue(vFitR, p, asOf) * predictOdds(oFitR, p, asOf)));
+    return Math.abs(repro - impliedBySlug.get(p.slug)!) / impliedBySlug.get(p.slug)!;
+  });
+  const refitCheck = { n: drifts.length,
+    within2: drifts.filter((d) => d <= 0.02).length,
+    within5: drifts.filter((d) => d <= 0.05).length,
+    medianDrift: median(drifts) };
   const radar = { asOf, source: snap.source, floor: snap.floor_usd, cap, comps: comps.length, peers: peers.length,
-    valueCoef, oddsCoef, catRates, derivation, farmEcon,
+    valueCoef, oddsCoef, catRates, derivation, farmEcon, refitCheck,
     counts: { total: snap.protocols.length, ranked: ranked.length, trading: trading.length, aside: aside.length,
       watchlist: snap.watchlist.length, watchCovered: rows.filter((r) => r.watchlist).length,
       offListRanked: rows.filter((r) => !r.watchlist).length,
